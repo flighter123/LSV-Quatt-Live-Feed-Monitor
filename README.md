@@ -3,7 +3,9 @@
 ## 1. Over de applicatie  
 De LSV Quatt Live Feed Monitor is een zelfstandige macOS-applicatie waarmee je de werking en prestaties van een Quatt-warmtepomp realtime kunt monitoren via de lokale CiC-datafeed.  
 De applicatie is ontwikkeld voor woningeigenaren, energiecoaches, installateurs en technisch geïnteresseerden die meer inzicht willen krijgen in het gedrag, energieverbruik en rendement van hun warmtepomp.  
-De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbinding.  
+De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbinding. 
+
+**⚠️ Let op!** Er wordt in principe **geen actief** onderhoud gepleegd op deze app, hij is zoals ie nu is. Alleen als ik zelf denk dat er een update nodig is (fout of nieuwe functionaliteit) dan zal ik de app updaten. 
 
 <img width="1367" height="1357" alt="1 - Overzicht" src="https://github.com/user-attachments/assets/a016a1cf-34c5-49b4-a53f-12d7fca427f3" />
 
