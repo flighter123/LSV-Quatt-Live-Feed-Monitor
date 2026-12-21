@@ -59,7 +59,7 @@ De applicatie is daarmee bijzonder geschikt voor gerichte meetsessies, prestatie
 ## 7. Gegevensopslag en privacy  
 Alle verzamelde meetgegevens worden lokaal op de Mac opgeslagen in een SQLite-database. Er worden geen gegevens door de applicatie naar externe servers verzonden.  
 De gebruiker bepaalt zelf wanneer metingen worden gestart, gestopt, geëxporteerd of verwijderd.  
-****8. Tips****  
+## 8. Tip!  
 Door meerdere metingen van 24 uur op verschillende momenten op te slaan, kun je deze achteraf met elkaar vergelijken. Bijvoorbeeld:  
 * Voor- en nametingen: het effect van gewijzigde instellingen, zoals de stooklijn, thermostaat of pompsnelheid.  
 * Rendementsvergelijking: verschillen in COP, warmteproductie en elektriciteitsverbruik.  
