@@ -1,7 +1,7 @@
-# LSV Quatt Live Feed Monitor - Manual  
+# Quatt Live Feed Monitor - Manual  
 #   
 ## 1. Over de applicatie  
-De LSV Quatt Live Feed Monitor is een zelfstandige macOS-applicatie waarmee je de werking en prestaties van een Quatt-warmtepomp realtime kunt monitoren via de lokale CiC-datafeed.  
+De Quatt Live Feed Monitor is een zelfstandige macOS-applicatie waarmee je de werking en prestaties van een Quatt-warmtepomp realtime kunt monitoren via de lokale CiC-datafeed.  
 De applicatie is ontwikkeld voor woningeigenaren, energiecoaches, installateurs en technisch geïnteresseerden die meer inzicht willen krijgen in het gedrag, energieverbruik en rendement van hun warmtepomp.  
 De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbinding. 
 
@@ -35,7 +35,7 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 6. Geef de applicatie indien gevraagd toestemming voor toegang tot het lokale netwerk.  
 ## 5. Werking van de applicatie  
 ### Meten starten  
-1. Open de LSV Quatt Live Feed Monitor.  
+1. Open de Quatt Live Feed Monitor.  
 2. Voer het lokale IP-adres van de Quatt CiC in (zoek in je router naar het apparaat met de naam CIC- en noteer het bijbehorende IP-adres.).  
 3. Klik op ****Start meten****.  
 De applicatie maakt rechtstreeks verbinding met de lokale datafeed van de Quatt. De actuele gegevens worden ongeveer iedere seconde opgehaald en iedere tien seconden opgeslagen in een lokale SQLite-database, mits geldige meetgegevens beschikbaar zijn. Het dashboard en de grafieken worden tijdens de meting automatisch bijgewerkt.  
@@ -45,7 +45,7 @@ Klik op ****Stop**** om de meting te beëindigen. De eerder verzamelde meetgegev
 Bij een volgende meetsessie wordt de registratie hervat vanaf het actuele tijdstip.  
   
 ## 6. Belangrijk: actieve monitoring  
-De LSV Quatt Live Feed Monitor is ****geen achtergrondservice of permanent registratiesysteem****.  
+De Quatt Live Feed Monitor is ****geen achtergrondservice of permanent registratiesysteem****.  
 Om meetgegevens te verzamelen moet:  
 * De Mac ingeschakeld zijn.  
 * De applicatie geopend zijn.  
@@ -90,5 +90,5 @@ Je bouwt daarmee een eigen meetarchief op, waarmee je gericht kunt onderzoeken o
 <img width="1367" height="1365" alt="3 - Vermogen en Energie" src="https://github.com/user-attachments/assets/7b58900b-3e06-41d7-a5bc-7d2cb95e55e7" />
 <img width="1369" height="1363" alt="2 - Temperatuur en Flow" src="https://github.com/user-attachments/assets/67e7824f-4da6-48d5-9548-923ee24a9e25" />
 
-****LSV Quatt Live Feed Monitor****  
-Bedacht en ontwikkeld door LSV – 2026.  
+****Quatt Live Feed Monitor****  
+Bedacht en ontwikkeld door LSV Consultancy – 2026.
