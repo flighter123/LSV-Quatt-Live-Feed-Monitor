@@ -10,7 +10,7 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 
 **⚠️ Let op!** Er wordt in principe **geen actief** onderhoud gepleegd op deze app, hij is zoals ie nu is. Alleen als ik zelf denk dat er een update nodig is (fout of nieuwe functionaliteit) dan zal ik de app updaten. 
 
-<img width="1367" height="1357" alt="1 - Overzicht" src="https://github.com/user-attachments/assets/a016a1cf-34c5-49b4-a53f-12d7fca427f3" />
+<img width="1427" height="1402" alt="1 - Overzicht" src="https://github.com/user-attachments/assets/42fd9d52-e975-4106-a270-981ffb843901" />
 
 ## 2. Waarvoor kun je de applicatie gebruiken?  
 * ****Realtime monitoring:**** volgen wat de warmtepomp op ieder moment doet.  
@@ -117,12 +117,12 @@ De applicatie ondersteunt ongewijzigde CSV-exports vanaf versie 4.2.
 * Het gasverbruik van de cv-ketel wordt niet rechtstreeks gemeten.  
 * De applicatie is geen vervanging voor professionele diagnose- of meetapparatuur.  
 
-<img width="1370" height="1363" alt="7 - Instellingen" src="https://github.com/user-attachments/assets/5ffdfa6c-1f2e-475c-bb37-9c22ca9342ff" />
-<img width="1368" height="1368" alt="6 - Stooklijn en Analyse" src="https://github.com/user-attachments/assets/50187bdf-d116-4db0-bf5e-ca3f5d69ab58" />
-<img width="1368" height="1360" alt="5 - Hybride bedrijfsvoering" src="https://github.com/user-attachments/assets/c41cb516-d281-48d5-b15a-a97b479b54ea" />
-<img width="1368" height="1363" alt="4 - Rendement" src="https://github.com/user-attachments/assets/29c600ea-cbd1-4153-af04-90f26fee10e8" />
-<img width="1367" height="1365" alt="3 - Vermogen en Energie" src="https://github.com/user-attachments/assets/7b58900b-3e06-41d7-a5bc-7d2cb95e55e7" />
-<img width="1369" height="1363" alt="2 - Temperatuur en Flow" src="https://github.com/user-attachments/assets/67e7824f-4da6-48d5-9548-923ee24a9e25" />
+<img width="1428" height="1401" alt="2 - Temperaturen   Flow" src="https://github.com/user-attachments/assets/99160bd8-4eae-4d5c-b9de-2ad518f88870" />
+<img width="1428" height="1402" alt="3 - Vermogen   Energie" src="https://github.com/user-attachments/assets/d8ee49d7-cc92-47b5-a9b6-6a1ac2b473fc" />
+<img width="1425" height="1400" alt="4 - Rendement" src="https://github.com/user-attachments/assets/b7d0e193-674c-40e4-9b8a-7a5b1800ecea" />
+<img width="1425" height="1400" alt="5 - Hybride bedrijfsvoering" src="https://github.com/user-attachments/assets/478431fa-d262-4748-b16b-dc244caa9f59" />
+<img width="1426" height="1399" alt="6 - Stooklijn   Analyse" src="https://github.com/user-attachments/assets/1b7e846d-73e2-4331-8aa7-683f7cdd8e4d" />
+<img width="1427" height="1401" alt="7 - Instellingen" src="https://github.com/user-attachments/assets/c282ffaa-33cb-4dc1-8aba-727a3f830a2d" />
 
 ****Quatt Hybrid Live Feed Monitor****  
 Bedacht en ontwikkeld door LSV Consultancy – 2026.
