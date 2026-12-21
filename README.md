@@ -48,7 +48,7 @@ Klik op ****Stop**** om de meting te beëindigen. De eerder verzamelde meetgegev
 Bij een volgende meetsessie wordt de registratie hervat vanaf het actuele tijdstip.  
   
 ## 6. Belangrijk: actieve monitoring  
-De Quatt Live Feed Monitor is ****geen achtergrondservice of permanent registratiesysteem****.  
+De Quatt Hybride Live Feed Monitor is ****geen achtergrondservice of permanent registratiesysteem****.  
 Om meetgegevens te verzamelen moet:  
 * De Mac ingeschakeld zijn.  
 * De applicatie geopend zijn.  
