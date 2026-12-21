@@ -1,7 +1,7 @@
-# Quatt Hybrid Live Feed Monitor - Manual  
+# Quatt Hybride Live Feed Monitor - Manual  
 #   
 ## 1. Over de applicatie  
-De Quatt Live Feed Monitor is een zelfstandige macOS-applicatie waarmee je de werking en prestaties van een Quatt-warmtepomp realtime kunt monitoren via de lokale CiC-datafeed.  
+De Quatt Hybride Live Feed Monitor is een zelfstandige macOS-applicatie waarmee je de werking en prestaties van een Quatt-warmtepomp realtime kunt monitoren via de lokale CiC-datafeed.
 
 **⚠️ Let op!** Het gaat alleen over de Quatt Hybride. De all-electric variant data wordt (nog) niet geanalyseerd.
 
@@ -38,7 +38,7 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 6. Geef de applicatie indien gevraagd toestemming voor toegang tot het lokale netwerk.  
 ## 5. Werking van de applicatie  
 ### Meten starten  
-1. Open de Quatt Live Feed Monitor.  
+1. Open de Quatt Hybride Live Feed Monitor.  
 2. Voer het lokale IP-adres van de Quatt CiC in (zoek in je router naar het apparaat met de naam CIC- en noteer het bijbehorende IP-adres.).  
 3. Klik op ****Start meten****.  
 De applicatie maakt rechtstreeks verbinding met de lokale datafeed van de Quatt. De actuele gegevens worden ongeveer iedere seconde opgehaald en iedere tien seconden opgeslagen in een lokale SQLite-database, mits geldige meetgegevens beschikbaar zijn. Het dashboard en de grafieken worden tijdens de meting automatisch bijgewerkt.  
@@ -61,9 +61,13 @@ De applicatie is daarmee bijzonder geschikt voor gerichte meetsessies, prestatie
   
 ## 7. Gegevensopslag en privacy  
 Alle verzamelde meetgegevens worden lokaal op de Mac opgeslagen in een SQLite-database. Er worden geen gegevens door de applicatie naar externe servers verzonden.  
-De gebruiker bepaalt zelf wanneer metingen worden gestart, gestopt, geëxporteerd of verwijderd.  
-## 8. Tip!  
-Door meerdere metingen van 24 uur op verschillende momenten op te slaan, kun je deze achteraf met elkaar vergelijken (via een AI). Bijvoorbeeld:  
+De gebruiker bepaalt zelf wanneer metingen worden gestart, gestopt, geëxporteerd of verwijderd. 
+
+Met de CSV-exportfunctie kun je na het stoppen van de meting de verzamelde meetgegevens van de geselecteerde periode exporteren naar een CSV-bestand.
+Deze gegevens kun je verder analyseren in bijvoorbeeld Excel of een AI, delen met anderen of later opnieuw importeren in de applicatie.
+
+### Tip!  
+Door meerdere metingen van 24 uur op te slaan kun je deze achteraf met elkaar vergelijken (via deze app of een AI). Voor bijvoorbeeld:  
 * Voor- en nametingen: het effect van gewijzigde instellingen, zoals de stooklijn, thermostaat of pompsnelheid.  
 * Rendementsvergelijking: verschillen in COP, warmteproductie en elektriciteitsverbruik.  
 * Weersinvloeden: onderzoeken hoe de Quatt presteert bij verschillende buitentemperaturen.  
@@ -77,8 +81,35 @@ Je kunt de opgeslagen bestanden ook gezamenlijk aanbieden aan ChatGPT met het ve
 Je bouwt daarmee een eigen meetarchief op, waarmee je gericht kunt onderzoeken of aanpassingen aan je verwarmingsinstallatie daadwerkelijk tot verbeteringen leiden. Houd bij vergelijkingen wel rekening met verschillen in weersomstandigheden en warmtevraag.  
   
 **⚠️ Let op!** De app voegt nieuwe meetgegevens standaard toe aan de reeds opgeslagen gegevens, ook nadat de app is afgesloten en opnieuw is gestart. Wil je een nieuwe, afzonderlijke meting van 24 uur uitvoeren, sla dan eerst de bestaande meetgegevens op en gebruik vervolgens de knop ‘Alle data wissen’ bij Instellingen. Hiermee begin je met een schone meting. Niet-geëxporteerde meetgegevens gaan hierbij verloren.  
+
+
+## 9. CSV-bestanden importeren
+Naast het exporteren van meetgegevens biedt de applicatie de mogelijkheid om eerder opgeslagen CSV-bestanden opnieuw te importeren en te analyseren.
+
+### Werkwijze
+1. Stop een eventueel actieve meting.
+2. Klik op **CSV import**.
+3. Selecteer een eerder geëxporteerd CSV-bestand van deze app.
+4. De applicatie toont automatisch de historische meetgegevens, grafieken, tijdlijnen en rendementsanalyses.
+
+Na het importeren kun je verschillende meetperioden selecteren en de prestaties van de warmtepomp achteraf analyseren.
+
+### Let op
+Tijdens het bekijken van geïmporteerde meetgegevens vindt geen live-monitoring plaats.
+Wanneer je opnieuw op **Start meten** klikt, vraagt de applicatie eerst toestemming om de geïmporteerde gegevens uit de tijdelijke database te wissen. Hiermee wordt voorkomen dat historische CSV-gegevens worden vermengd met nieuwe live-metingen.
+Het oorspronkelijke CSV-bestand en de eerder lokaal opgeslagen live-metingen blijven behouden.
+Geïmporteerde gegevens zijn tijdelijk beschikbaar en worden niet permanent opgeslagen. Na het afsluiten van de applicatie moet het CSV-bestand opnieuw worden geïmporteerd.
+
+### Toepassingen
+- Eerdere meetsessies opnieuw analyseren.
+- Prestaties vóór en na een aanpassing vergelijken.
+- Het gedrag van de warmtepomp onder verschillende weersomstandigheden onderzoeken.
+- Meetgegevens met andere gebruikers, energiecoaches of installateurs delen en analyseren.
+- Historische gegevens bekijken zonder verbinding met de Quatt CiC.
+
+De applicatie ondersteunt ongewijzigde CSV-exports vanaf versie 4.2.
   
-## 9. Beperkingen en disclaimer  
+## 10. Beperkingen en disclaimer  
 * De applicatie is uitsluitend bedoeld voor monitoring en analyse.  
 * De applicatie wijzigt geen instellingen van de Quatt-warmtepomp.  
 * De beschikbare gegevens zijn afhankelijk van de lokale CiC-datafeed.  
@@ -93,5 +124,5 @@ Je bouwt daarmee een eigen meetarchief op, waarmee je gericht kunt onderzoeken o
 <img width="1367" height="1365" alt="3 - Vermogen en Energie" src="https://github.com/user-attachments/assets/7b58900b-3e06-41d7-a5bc-7d2cb95e55e7" />
 <img width="1369" height="1363" alt="2 - Temperatuur en Flow" src="https://github.com/user-attachments/assets/67e7824f-4da6-48d5-9548-923ee24a9e25" />
 
-****Quatt Live Feed Monitor****  
+****Quatt Hybrid Live Feed Monitor****  
 Bedacht en ontwikkeld door LSV Consultancy – 2026.
