@@ -2,6 +2,9 @@
 #   
 ## 1. Over de applicatie  
 De Quatt Live Feed Monitor is een zelfstandige macOS-applicatie waarmee je de werking en prestaties van een Quatt-warmtepomp realtime kunt monitoren via de lokale CiC-datafeed.  
+
+**⚠️ Let op!** Het gaat alleen over de Quatt Hybride. De all-electric variant data wordt (nog) niet geanalyseerd.
+
 De applicatie is ontwikkeld voor woningeigenaren, energiecoaches, installateurs en technisch geïnteresseerden die meer inzicht willen krijgen in het gedrag, energieverbruik en rendement van hun warmtepomp.  
 De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbinding. 
 
