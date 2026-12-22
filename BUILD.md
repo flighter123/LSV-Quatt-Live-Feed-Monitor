@@ -1,29 +1,19 @@
-# Zelf bouwen op macOS
+# Universal-app bouwen
 
-Gebruik een Mac met de Xcode Command Line Tools. Installeer deze zo nodig met `xcode-select --install`. Open Terminal in de hoofdmap van de repository en voer uit
+Gebruik de [Universal-workflow](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/actions/workflows/macos.yml) als de Swift-bibliotheken op je Mac geen Intel ondersteunen. Log in op GitHub, open een geslaagde Universal-build en download onder **Artifacts** het pakket **Quatt-Universal**. Pak het buitenste archief uit.
+
+## Lokaal bouwen
+
+Open Terminal in de projectmap op een Mac met Swift en een macOS SDK die zowel arm64 als x86_64 ondersteunen.
 
 ```sh
-./build.sh
+bash build.sh
 ```
 
-Als de Swift-bibliotheken van de Command Line Tools geen x86_64 bevatten, bewaart de standaardopdracht alleen de Apple Silicon-versie in `build/apple-silicon/`. De foutdetails staan in `build/intel.log`. Eerdere ZIP-bestanden direct in `build/` blijven dan ongewijzigd. Met `bash build.sh arm64` sla je Intel bewust over.
+Het script combineert de twee tijdelijke programma’s met lipo. Het ondertekent de app lokaal, pakt de ZIP ter controle weer uit en controleert de handtekening en beide architecturen. Ontbreekt een architectuur, dan stopt de build. Een eerdere geslaagde build blijft staan.
 
-Voor alle drie de versies kun je in [GitHub Actions](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/actions) de geslaagde macOS ZIP-run openen en onder Artifacts **Quatt-macOS** downloaden terwijl je bent ingelogd. De opdracht `bash build.sh all` vereist dat beide architecturen slagen.
+In `build/universal/` vind je alleen `Quatt-Monitor-4.4-Universal.zip` en `SHA256SUMS`. Het versienummer komt uit Info.plist. Controleer het bestand met `(cd build/universal && shasum -a 256 -c SHA256SUMS)`.
 
-Gebruik een macOS SDK met ondersteuning voor arm64 en x86_64. Het script compileert beide versies en combineert ze met lipo. In `build/` verschijnen voor versie 4.4 de volgende bestanden.
+## Voor publicatie
 
-- `Quatt-Monitor-4.4-Apple-Silicon.zip` voor Apple Silicon
-- `Quatt-Monitor-4.4-Intel.zip` voor Intel
-- `Quatt-Monitor-4.4-Universal.zip` voor beide
-- `SHA256SUMS` voor de drie archieven
-
-De versie en het minimale systeem komen uit Info.plist. Iedere ZIP bevat dezelfde appnaam. Pak de varianten voor tests in aparte mappen uit. Het script controleert de architecturen, de lokale ad-hocondertekening en de ZIP-integriteit. Bestaande bestanden met dezelfde naam worden na de controles vervangen.
-
-Controleer de archieven achteraf met `(cd build && shasum -a 256 -c SHA256SUMS)`. De controlesommen in de hoofdmap horen bij de bestaande GitHub-release.
-
-## Controle voor publicatie
-
-- Controleer de versie en het buildnummer in `Resources/Info.plist`. Test de app met een lokale CiC en controleer opslag, herstart en CSV-export en -import.
-- Controleer de architectuur met `file` op `Contents/MacOS/QuattFeed` in de app. Vermeld de geteste macOS-versies afzonderlijk van het technische minimum.
-- Onderteken de distributieversie met Developer ID Application en hardened runtime. Laat Apple de app via notarytool controleren en voeg het ticket met stapler toe. Controleer daarna met Gatekeeper op een andere Mac.
-- Maak de definitieve ZIP, bereken de SHA-256 met `shasum -a 256` en werk SHA256SUMS, de downloadlink en CHANGELOG.md bij. Gebruik voor nieuwe releases een tag die bij de appversie past en bewaar oudere downloads.
+Test op beide processortypen de lokale CiC-verbinding, opslag, herstart en CSV-import en -export. De build gebruikt een ad-hocondertekening. Voor distributie met Developer ID onderteken je de app met hardened runtime en laat je Apple deze notariseren. Voeg het ticket toe met stapler en controleer met Gatekeeper. Maak daarna de definitieve Universal-ZIP en bereken de SHA-256 opnieuw. Werk de downloadlink en de versiegegevens bij.

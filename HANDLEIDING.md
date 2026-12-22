@@ -25,13 +25,13 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 * **Data-analyse:** meetgegevens exporteren naar CSV voor verdere verwerking in bijvoorbeeld Excel.
 ## 3. Systeemvereisten
 * Gebouwd en getest op macOS 27.2.1 (GoldenGate) Apple M3.
-* De download vereist Apple Silicon (arm64). Het uitvoerbare bestand vermeldt macOS 11.0 als minimum. De werking op oudere macOS-versies is niet bevestigd.
+* De Universal-app bevat Apple Silicon (arm64) en Intel (x86_64). Het uitvoerbare bestand vermeldt macOS 11.0 als minimum. De werking op oudere macOS-versies is niet bevestigd.
 * Een Quatt-warmtepomp met een toegankelijke lokale CiC-datafeed.
 * Een Mac die toegang heeft tot hetzelfde lokale netwerk als de Quatt CiC.
 * Het lokale IP-adres van de Quatt CiC.
 ## 4. Installatie
-1. Download de nieuwste versie van de applicatie via [Releases](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/latest) op GitHub.
-2. Pak het gedownloade ZIP-bestand uit.
+1. Download [Quatt-Universal via GitHub Actions](README.md) en pak het pakket uit. Controleer de SHA-256 zoals beschreven op de startpagina.
+2. Pak `Quatt-Monitor-4.4-Universal.zip` uit.
 3. Sleep de applicatie naar de map **Programma’s** op je Mac.
 4. Open de applicatie.
 5. Als macOS het openen blokkeert, ga dan naar **Systeeminstellingen → Privacy en beveiliging → Open toch**, mits je de herkomst van de download vertrouwt.
