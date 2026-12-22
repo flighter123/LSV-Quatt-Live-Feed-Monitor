@@ -2,9 +2,9 @@
 
 Volg het stroomverbruik, de warmteproductie en het rendement van je Quatt Hybride op je Mac. De app leest de lokale CiC-datafeed uit en bewaart je metingen op je Mac. Je hebt geen account of abonnement nodig.
 
-**[Download v4.4 Universal voor Intel en Apple Silicon](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/actions/runs/51081106466/artifacts/17557022162)** · [Handleiding](HANDLEIDING.md) · [Versiegegevens](CHANGELOG.md)
+**[Download v4.4 Universal voor Intel en Apple Silicon](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4/Quatt-Monitor-4.4-Universal.zip)** · [Handleiding](HANDLEIDING.md) · [Versiegegevens](CHANGELOG.md)
 
-Log in op GitHub om **Quatt-Universal** te downloaden. De download is tijdelijk beschikbaar via [GitHub Actions](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/actions/workflows/macos.yml). Pak het uit voor de app-ZIP en de bijbehorende controlesom. Dit is een testversie met een lokale handtekening.
+Download ook de [SHA-256-controlesom](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4/SHA256SUMS). De app is lokaal ondertekend en niet door Apple genotariseerd. macOS kan bij het openen een waarschuwing tonen.
 
 ## Aan de slag
 

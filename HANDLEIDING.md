@@ -30,7 +30,7 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 * Een Mac die toegang heeft tot hetzelfde lokale netwerk als de Quatt CiC.
 * Het lokale IP-adres van de Quatt CiC.
 ## 4. Installatie
-1. Download [Quatt-Universal via GitHub Actions](README.md) en pak het pakket uit. Controleer de SHA-256 zoals beschreven op de startpagina.
+1. Download [Quatt Monitor Universal](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4/Quatt-Monitor-4.4-Universal.zip) en [SHA256SUMS](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4/SHA256SUMS). Controleer de SHA-256 zoals beschreven op de startpagina.
 2. Pak `Quatt-Monitor-4.4-Universal.zip` uit.
 3. Sleep de applicatie naar de map **Programma’s** op je Mac.
 4. Open de applicatie.
