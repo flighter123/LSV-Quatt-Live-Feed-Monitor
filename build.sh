@@ -23,11 +23,6 @@ iconutil -c icns "$icons" -o "$app/Contents/Resources/AppIcon.icns"
 version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 minimum=$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)
 sdk=$(xcrun --sdk macosx --show-sdk-path)
-mode=${1:-auto}
-case "$mode" in
-  auto|all|arm64) ;;
-  *) echo "Gebruik bash build.sh [auto|all|arm64]" >&2; exit 2 ;;
-esac
 compile() {
   local arch=$1
   echo "Compileer $arch"
@@ -35,48 +30,34 @@ compile() {
     Sources/*.swift -framework AppKit -framework WebKit -lsqlite3 -o "$work/$arch"
 }
 
-package_app() {
-  local name=$1 binary=$2 expected=$3
-  local exe="$app/Contents/MacOS/QuattFeed"
-  local zip="$work/Quatt-Monitor-$version-$name.zip"
-  cp "$work/$binary" "$exe"
-  codesign --force --sign - "$app"
-  codesign --verify --strict --all-architectures "$app"
-  local actual
-  actual=$(xcrun lipo -archs "$exe")
-  if [[ "$actual" != "$expected" && ! ( "$binary" == universal && "$actual" == "x86_64 arm64" ) ]]; then
-    echo "Onverwachte architectuur voor $name ($actual)" >&2
-    exit 1
-  fi
-  ditto -c -k --keepParent "$app" "$zip"
-  unzip -tq "$zip"
-}
-
 compile arm64
-package_app Apple-Silicon arm64 arm64
-out=build/apple-silicon
-if [[ "$mode" != arm64 ]]; then
-  if compile x86_64 2>"$work/intel.log"; then
-    cat "$work/intel.log" >&2
-    xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$work/universal"
-    package_app Intel x86_64 x86_64
-    package_app Universal universal "arm64 x86_64"
-    out=build
-  elif [[ "$mode" == auto ]] && grep -Eiq 'libswiftCompatibility.*missing arch.*x86_64' "$work/intel.log"; then
-    cp "$work/intel.log" build/intel.log
-    echo "De Swift-bibliotheken missen Intel-ondersteuning. Alleen Apple Silicon is gebouwd." >&2
-    echo "Zie build/intel.log. Download alle drie de ZIP-bestanden via GitHub Actions (zie BUILD.md)." >&2
+if ! compile x86_64 2>"$work/intel.log"; then
+  if grep -Eiq 'libswiftCompatibility.*missing arch.*x86_64' "$work/intel.log"; then
+    echo "De Swift-bibliotheken missen Intel-ondersteuning. Gebruik GitHub Actions voor de Universal-app (zie BUILD.md)." >&2
   else
     cat "$work/intel.log" >&2
-    exit 1
   fi
+  exit 1
 fi
-mkdir -p "$out"
+cat "$work/intel.log" >&2
+exe="$app/Contents/MacOS/QuattFeed"
+xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$exe"
+codesign --force --sign - "$app"
+codesign --verify --strict --all-architectures "$app"
+xcrun lipo "$exe" -verify_arch arm64 x86_64
+zip="Quatt-Monitor-$version-Universal.zip"
+ditto -c -k --keepParent "$app" "$work/$zip"
 (
   cd "$work"
-  shasum -a 256 ./*.zip > SHA256SUMS
+  unzip -tq "$zip"
+  ditto -x -k "$zip" verify
+  restored="verify/Quatt Hybride Live Feed Monitor.app"
+  codesign --verify --strict --all-architectures "$restored"
+  xcrun lipo "$restored/Contents/MacOS/QuattFeed" -verify_arch arm64 x86_64
+  shasum -a 256 "$zip" > SHA256SUMS
   shasum -a 256 -c SHA256SUMS
 )
-mv "$work"/*.zip "$work/SHA256SUMS" "$out/"
-echo "Nieuwe bestanden in $out/"
-cat "$out/SHA256SUMS"
+mkdir -p build/universal
+mv "$work/$zip" "$work/SHA256SUMS" build/universal/
+cat build/universal/SHA256SUMS
+echo "Gereed in build/universal/"

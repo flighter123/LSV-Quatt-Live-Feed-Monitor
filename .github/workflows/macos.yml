@@ -1,22 +1,22 @@
-name: macOS ZIP
+name: macOS Universal
 on:
   workflow_dispatch:
   push:
-    branches: [docs/macos-distributie]
+    branches: [docs/macos-distributie, main]
     paths: ['Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: bash build.sh all
+      - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Quatt-macOS
-          path: build/
+          name: Quatt-Universal
+          path: build/universal/
           if-no-files-found: error
