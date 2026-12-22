@@ -58,7 +58,6 @@ final class Collector {
     }()
     private var timer:Timer?, task:URLSessionDataTask?, target:URL?
     private var generation=0
-    private var lastValidPoll:Int64?
     private var intervalSeconds = 10
     private var lastRecord:Int64?, lastSourceTimestamp:Double?, lastSourceChange:Int64?, lastMode:String?
     private var continuityBroken=true
@@ -79,8 +78,8 @@ final class Collector {
     }
     func publish(){callback?(snapshot())}
     func start(url:URL, interval:Int){
-        stop(publish:false);intervalSeconds=min(3600,max(5,interval));lastValidPoll=nil;target=url;saveSessionRecord(url.absoluteString,start:nowMs());latest=nil;lastStored=nil;lastRecord=nil;lastMode=nil;lastSourceTimestamp=nil;lastSourceChange=nil;continuityBroken=true;storageIssue=nil;running=true;status="connecting";detail="Verbinding maken…";publish()
-        let t=Timer(timeInterval:1,repeats:true){[weak self] _ in self?.poll()}
+        stop(publish:false);intervalSeconds=min(3600,max(5,interval));target=url;saveSessionRecord(url.absoluteString,start:nowMs());latest=nil;lastStored=nil;lastRecord=nil;lastMode=nil;lastSourceTimestamp=nil;lastSourceChange=nil;continuityBroken=true;storageIssue=nil;running=true;status="connecting";detail="Verbinding maken…";publish()
+        let t=Timer(timeInterval:TimeInterval(intervalSeconds),repeats:true){[weak self] _ in self?.poll()}
         timer=t;RunLoop.main.add(t,forMode:.common);poll()
     }
     func stop(publish notify:Bool=true){
@@ -99,7 +98,8 @@ final class Collector {
         continuityBroken=true;latest=nil;status="error";detail=text;publish()
     }
     private func poll(){
-        guard running,task==nil,let url=target else{return}
+        guard running,let url=target else{return}
+        guard task==nil else{continuityBroken=true;return}
         let gen=generation
         var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:4);req.httpMethod="GET";req.setValue("application/json",forHTTPHeaderField:"Accept");req.setValue("no-cache",forHTTPHeaderField:"Cache-Control")
         let task=session.dataTask(with:req){[weak self] data,response,error in
@@ -115,26 +115,22 @@ final class Collector {
                 }
                 let row=normalized(dict,ts:now)
                 guard row["tin"] != nil,row["tout"] != nil else{self.failure("Geldige Quatt watertemperaturen ontbreken.");return}
-                // The feed is polled every second regardless of the storage interval.
-                // A failed poll, sleep, or clock change breaks continuity even at one-hour intervals.
-                if let previous = self.lastValidPoll, now <= previous || now - previous > 15_000 { self.continuityBroken=true }
-                self.lastValidPoll=now
                 self.latest=row;self.status=self.storageIssue==nil ? "live":"storageError";self.detail=self.storageIssue ?? "Verbonden met Quatt"
                 UserDefaults.standard.set(true,forKey:"quattReadSucceeded")
                 UserDefaults.standard.set(baseAddress(url),forKey:"lastVerifiedQuattAddress")
-                if self.lastRecord==nil || self.continuityBroken || now-(self.lastRecord ?? now)>=Int64(self.intervalSeconds)*1000-200 {
-                    let elapsed=Double(now-(self.lastRecord ?? now))/1000
-                    let dur=(!self.continuityBroken && elapsed>0 && elapsed<=Double(self.intervalSeconds)+15) ? elapsed:0
-                    let mode=row["mode"] as? String ?? "unknown"
-                    let prev=self.lastMode ?? "unknown"
-                    let start=(dur>0 && ["off","gas"].contains(prev) && ["hp","both"].contains(mode)) ? 1:0
-                    self.lastRecord=now;self.lastMode=mode;self.continuityBroken=false
-                    let addr=url.absoluteString
-                    self.store.queue.async{
-                        do{try self.store.append(address:addr,sample:row,duration:dur,starts:start)
-                            DispatchQueue.main.async{if self.generation==gen{self.lastStored=now;self.storageIssue=nil;self.status="live";self.detail="Verbonden met Quatt";self.publish()}}
-                        }catch{DispatchQueue.main.async{if self.generation==gen{self.continuityBroken=true;self.storageIssue="Opslag mislukt: "+error.localizedDescription;self.detail=self.storageIssue ?? "Opslag mislukt";self.status="storageError";self.publish()}}}
-                    }
+                // Each successful scheduled request produces one sample.
+                // Allow for response latency, but never bridge a missed interval.
+                let elapsed=Double(now-(self.lastRecord ?? now))/1000
+                let dur=(!self.continuityBroken && elapsed>0 && elapsed<=Double(self.intervalSeconds)+min(5,Double(self.intervalSeconds)/2)) ? elapsed:0
+                let mode=row["mode"] as? String ?? "unknown"
+                let prev=self.lastMode ?? "unknown"
+                let start=(dur>0 && ["off","gas"].contains(prev) && ["hp","both"].contains(mode)) ? 1:0
+                self.lastRecord=now;self.lastMode=mode;self.continuityBroken=false
+                let addr=url.absoluteString
+                self.store.queue.async{
+                    do{try self.store.append(address:addr,sample:row,duration:dur,starts:start)
+                        DispatchQueue.main.async{if self.generation==gen{self.lastStored=now;self.storageIssue=nil;self.status="live";self.detail="Verbonden met Quatt";self.publish()}}
+                    }catch{DispatchQueue.main.async{if self.generation==gen{self.continuityBroken=true;self.storageIssue="Opslag mislukt: "+error.localizedDescription;self.detail=self.storageIssue ?? "Opslag mislukt";self.status="storageError";self.publish()}}}
                 }
                 self.publish()
             }

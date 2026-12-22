@@ -41,7 +41,7 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 1. Open de Quatt Hybride Live Feed Monitor.
 2. Voer het lokale IP-adres van de Quatt CiC in (zoek in je router naar het apparaat met de naam CIC- en noteer het bijbehorende IP-adres.).
 3. Klik op **Start meten**.
-De applicatie maakt rechtstreeks verbinding met de lokale datafeed van de Quatt. De actuele gegevens worden ongeveer iedere seconde opgehaald en standaard iedere tien seconden opgeslagen in een lokale SQLite-database, mits geldige meetgegevens beschikbaar zijn. Het dashboard en de grafieken worden tijdens de meting automatisch bijgewerkt.
+De applicatie maakt rechtstreeks verbinding met de lokale datafeed van de Quatt. Bij het starten leest de app de CiC direct uit. Daarna volgt één aanvraag per ingesteld meetinterval (standaard 10 seconden). Elke geldige meting wordt direct opgeslagen in de lokale SQLite-database. Na een mislukte aanvraag wacht de app tot het volgende meetmoment. Het dashboard en de grafieken worden tijdens de meting automatisch bijgewerkt.
 
 ### Meten stoppen
 Klik op **Stop** om de meting te beëindigen. De eerder verzamelde meetgegevens blijven bewaard en kunnen opnieuw worden bekeken of geëxporteerd naar een CSV-bestand.
