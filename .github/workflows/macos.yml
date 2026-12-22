@@ -2,8 +2,8 @@ name: macOS Universal
 on:
   workflow_dispatch:
   push:
-    branches: [docs/macos-distributie, main, fix/dashboard-4.4.1]
-    paths: ['Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
+    branches: [docs/macos-distributie, main, fix/meetinterval]
+    paths: ['Tests/Interval/**', 'Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:
