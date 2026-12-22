@@ -1,6 +1,6 @@
 # Versies
 
-## 4.4.1 (build 6)
+## 4.4.1 (build 7)
 - Rendement toont per periode de geschatte gasbesparing, stroomkosten en het verschil in euro’s.
 
 - Waterdruk onder 1,3 bar verschijnt rood en vet met een uitroepteken.
