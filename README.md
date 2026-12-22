@@ -24,7 +24,7 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 * ****Historische analyse:**** prestaties over langere perioden vergelijken, bijvoorbeeld vóór en na een aanpassing.  
 * ****Data-analyse:**** meetgegevens exporteren naar CSV voor verdere verwerking in bijvoorbeeld Excel.  
 ## 3. Systeemvereisten  
-* Gebouwd en getest op macOS 27.2.1 (GoldenGate).  
+* Gebouwd en getest op macOS 27.2.1 (GoldenGate) Apple M3. 
 * Intel- of Apple Silicon-processor, afhankelijk van de aangeboden compilatie.  
 * Een Quatt-warmtepomp met een toegankelijke lokale CiC-datafeed.  
 * Een Mac die toegang heeft tot hetzelfde lokale netwerk als de Quatt CiC.  
