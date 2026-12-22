@@ -30,8 +30,8 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 * Een Mac die toegang heeft tot hetzelfde lokale netwerk als de Quatt CiC.
 * Het lokale IP-adres van de Quatt CiC.
 ## 4. Installatie
-1. Download [Quatt Monitor Universal](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4/Quatt-Monitor-4.4-Universal.zip) en [SHA256SUMS](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4/SHA256SUMS). Controleer de SHA-256 zoals beschreven op de startpagina.
-2. Pak `Quatt-Monitor-4.4-Universal.zip` uit.
+1. Download [Quatt Monitor Universal](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.1/Quatt-Monitor-4.4.1-Universal.zip) en [SHA256SUMS](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.1/SHA256SUMS). Controleer de SHA-256 zoals beschreven op de startpagina.
+2. Pak `Quatt-Monitor-4.4.1-Universal.zip` uit.
 3. Sleep de applicatie naar de map **Programma’s** op je Mac.
 4. Open de applicatie.
 5. Als macOS het openen blokkeert, ga dan naar **Systeeminstellingen → Privacy en beveiliging → Open toch**, mits je de herkomst van de download vertrouwt.
@@ -46,6 +46,18 @@ De applicatie maakt rechtstreeks verbinding met de lokale datafeed van de Quatt.
 ### Meten stoppen
 Klik op **Stop** om de meting te beëindigen. De eerder verzamelde meetgegevens blijven bewaard en kunnen opnieuw worden bekeken of geëxporteerd naar een CSV-bestand.
 Bij een volgende meetsessie wordt de registratie hervat vanaf het actuele tijdstip.
+
+### Besparing over de geselecteerde periode
+
+Kies **Rendement** en selecteer de gewenste periode. Onder **Indicatieve warmtekosten** zie je hoeveel gas een cv-ketel naar schatting nodig zou hebben voor dezelfde warmte. De app deelt de geregistreerde warmte in kWh door 9,77 en door het ketelrendement als fractie (bijvoorbeeld 0,90).
+
+De app vermenigvuldigt dit gasvolume en de geregistreerde warmtepompstroom inclusief stand-by met de getoonde tarieven. Handmatig ingevulde tarieven gaan voor op de CiC-tarieven. De vergelijking gebruikt één tarief per energiedrager voor de hele periode, ook bij CSV-import. Een groen bedrag is een voordeel, een rood bedrag met minteken betekent meerkosten. Bij ontbrekende gegevens staat er een streepje.
+
+Alleen geregistreerde metingen tellen mee. Koeling kan het stroomverbruik verhogen. De vergelijking is een schatting en houdt geen rekening met vaste kosten.
+
+### Waterdruk
+
+Bij een waterdruk onder 1,3 bar verschijnt de waarde rood en vet met een uitroepteken.
 
 ## 6. Belangrijk: actieve monitoring
 De Quatt Hybride Live Feed Monitor is **geen achtergrondservice of permanent registratiesysteem**.

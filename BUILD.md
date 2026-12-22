@@ -12,7 +12,7 @@ bash build.sh
 
 Het script combineert de twee tijdelijke programma’s met lipo. Het ondertekent de app lokaal, pakt de ZIP ter controle weer uit en controleert de handtekening en beide architecturen. Ontbreekt een architectuur, dan stopt de build. Een eerdere geslaagde build blijft staan.
 
-In `build/universal/` vind je alleen `Quatt-Monitor-4.4-Universal.zip` en `SHA256SUMS`. Het versienummer komt uit Info.plist. Controleer het bestand met `(cd build/universal && shasum -a 256 -c SHA256SUMS)`.
+In `build/universal/` vind je alleen `Quatt-Monitor-4.4.1-Universal.zip` en `SHA256SUMS`. Het versienummer komt uit Info.plist. Controleer het bestand met `(cd build/universal && shasum -a 256 -c SHA256SUMS)`.
 
 ## Voor publicatie
 
