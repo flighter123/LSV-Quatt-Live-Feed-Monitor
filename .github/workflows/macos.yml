@@ -2,13 +2,13 @@ name: macOS Universal
 on:
   workflow_dispatch:
   push:
-    branches: [docs/macos-distributie, main, fix/meetinterval]
+    branches: [docs/macos-distributie, main, test/interval-arm64]
     paths: ['Tests/Interval/**', 'Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
