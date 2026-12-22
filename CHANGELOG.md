@@ -1,5 +1,11 @@
 # Versies
 
+## 4.4.1 (build 6)
+
+- Waterdruk onder 1,3 bar verschijnt rood en vet met een uitroepteken.
+- De statusbalk en verbindingsbediening blijven zichtbaar tijdens het scrollen.
+- De grafieken per buitentemperatuurbereik tonen elk interval eenmaal, met waarden boven de staven en een schaal vanaf nul.
+
 ## 4.4 (build 5)
 
 De Universal-build bevat één app voor Apple Silicon en Intel. Het bouwscript controleert beide architecturen en maakt één SHA-256-controlesom. De eerdere release met tag `v1` bevat alleen Apple Silicon.
