@@ -6,6 +6,10 @@ Gebruik een Mac met de Xcode Command Line Tools. Installeer deze zo nodig met `x
 ./build.sh
 ```
 
+Als de Swift-bibliotheken van de Command Line Tools geen x86_64 bevatten, bewaart de standaardopdracht alleen de Apple Silicon-versie in `build/apple-silicon/`. De foutdetails staan in `build/intel.log`. Eerdere ZIP-bestanden direct in `build/` blijven dan ongewijzigd. Met `bash build.sh arm64` sla je Intel bewust over.
+
+Voor alle drie de versies kun je in [GitHub Actions](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/actions) de geslaagde macOS ZIP-run openen en onder Artifacts **Quatt-macOS** downloaden terwijl je bent ingelogd. De opdracht `bash build.sh all` vereist dat beide architecturen slagen.
+
 Gebruik een macOS SDK met ondersteuning voor arm64 en x86_64. Het script compileert beide versies en combineert ze met lipo. In `build/` verschijnen voor versie 4.4 de volgende bestanden.
 
 - `Quatt-Monitor-4.4-Apple-Silicon.zip` voor Apple Silicon
