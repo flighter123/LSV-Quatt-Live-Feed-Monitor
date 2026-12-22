@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import CoreFoundation
 // Per-feed session boundaries survive a normal app restart.
 func sessionRecord(_ address:String)->[String:Any]? {
@@ -48,7 +49,7 @@ func normalized(_ data:[String:Any],ts:Int64)->[String:Any] {
 final class RedirectBlocker:NSObject,URLSessionTaskDelegate {
     func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void){completionHandler(nil)}
 }
-final class Collector {
+final class Collector: NSObject {
     let store:FeedStore
     var callback:(([String:Any])->Void)?
     private let blocker=RedirectBlocker()
@@ -68,7 +69,44 @@ final class Collector {
     private(set) var status="idle"
     private(set) var detail=""
     var address:String?{target.map(baseAddress)}
-    init(store:FeedStore){self.store=store}
+    private var suspended = false
+    init(store:FeedStore, notifications:NotificationCenter = NSWorkspace.shared.notificationCenter){
+        self.store = store
+        super.init()
+        notifications.addObserver(self, selector:#selector(willSleep(_:)), name:NSWorkspace.willSleepNotification, object:nil)
+        notifications.addObserver(self, selector:#selector(didWake(_:)), name:NSWorkspace.didWakeNotification, object:nil)
+    }
+
+    private func cancelPolling() {
+        generation += 1
+        timer?.invalidate()
+        timer = nil
+        task?.cancel()
+        task = nil
+        continuityBroken = true
+        latest = nil
+    }
+
+    @objc private func willSleep(_ notification:Notification) {
+        guard running, !suspended else { return }
+        suspended = true
+        cancelPolling()
+        status = "connecting"
+        detail = "Meting gepauzeerd tijdens slaapstand"
+        publish()
+    }
+
+    @objc private func didWake(_ notification:Notification) {
+        guard running, suspended else { return }
+        suspended = false
+        lastRecord = nil
+        lastMode = nil
+        lastSourceTimestamp = nil
+        lastSourceChange = nil
+        detail = "Opnieuw verbinden met Quatt…"
+        publish()
+        beginPolling()
+    }
     func snapshot()->[String:Any] {
         var d:[String:Any]=["running":running,"status":status,"detail":detail]
         if let address=address{d["address"]=address}
@@ -79,14 +117,18 @@ final class Collector {
     func publish(){callback?(snapshot())}
     func start(url:URL, interval:Int){
         stop(publish:false);intervalSeconds=min(3600,max(5,interval));target=url;saveSessionRecord(url.absoluteString,start:nowMs());latest=nil;lastStored=nil;lastRecord=nil;lastMode=nil;lastSourceTimestamp=nil;lastSourceChange=nil;continuityBroken=true;storageIssue=nil;running=true;status="connecting";detail="Verbinding maken…";publish()
-        let t=Timer(timeInterval:TimeInterval(intervalSeconds),repeats:true){[weak self] _ in self?.poll()}
+        beginPolling()
+    }
+    private func beginPolling() {
+        let interval = TimeInterval(intervalSeconds)
+        let t = Timer(fire:Date().addingTimeInterval(interval), interval:interval, repeats:true) { [weak self] _ in self?.poll() }
         timer=t;RunLoop.main.add(t,forMode:.common);poll()
     }
     func stop(publish notify:Bool=true){
         if running,let url=target,let start=(sessionRecord(url.absoluteString)?["start"] as? NSNumber)?.int64Value {
             saveSessionRecord(url.absoluteString,start:start,end:nowMs())
         }
-        running=false;generation+=1;timer?.invalidate();timer=nil;task?.cancel();task=nil;continuityBroken=true;status="idle";detail="Meting gestopt";latest=nil
+        running=false;suspended=false;cancelPolling();status="idle";detail="Meting gestopt";latest=nil
         if notify{publish()}
     }
     func clearStoppedState(){
@@ -98,7 +140,7 @@ final class Collector {
         continuityBroken=true;latest=nil;status="error";detail=text;publish()
     }
     private func poll(){
-        guard running,let url=target else{return}
+        guard running,!suspended,let url=target else{return}
         guard task==nil else{continuityBroken=true;return}
         let gen=generation
         var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:4);req.httpMethod="GET";req.setValue("application/json",forHTTPHeaderField:"Accept");req.setValue("no-cache",forHTTPHeaderField:"Cache-Control")

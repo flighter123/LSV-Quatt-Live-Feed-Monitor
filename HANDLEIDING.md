@@ -68,6 +68,8 @@ Om meetgegevens te verzamelen moet:
 * De Mac niet in slaapstand staan. Caffeine kan hierbij helpen (https://github.caffeine-app.net).
 * De Quatt CiC bereikbaar zijn via het lokale netwerk.
 Wanneer je de applicatie afsluit, de meting stopt of de Mac in slaapstand gaat, worden er geen nieuwe meetgegevens geregistreerd.
+
+Na de slaapstand hervat de app een actieve meting automatisch in dezelfde sessie. De eerste geldige meting na het ontwaken telt voor nul seconden. Zo blijft het hele interval rond de slaapstand buiten de energieberekening. Daarna geldt weer het ingestelde meetinterval. Na Stop of afsluiten start je zelf een nieuwe sessie.
 Ontbrekende meetgegevens worden achteraf niet aangevuld. Onderbrekingen blijven zichtbaar als gaten in de historische grafieken.
 De applicatie is daarmee bijzonder geschikt voor gerichte meetsessies, prestatieonderzoek en het analyseren van de effecten van wijzigingen aan de verwarmingsinstallatie.
 

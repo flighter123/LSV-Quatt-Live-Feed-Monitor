@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 final class FeedStore {
     let queue = DispatchQueue(label: "test")
@@ -13,7 +14,27 @@ let collectors = [10, 16].map { interval -> Collector in
     collector.start(url:URL(string:"http://127.0.0.1:18765/\(interval)")!, interval:interval)
     return collector
 }
-RunLoop.main.run(until: Date().addingTimeInterval(23))
+let center = NotificationCenter()
+let sleeper = Collector(store:FeedStore(), notifications:center)
+let url = URL(string:"http://127.0.0.1:18765/sleep")!
+sleeper.start(url:url, interval:5)
+let start = sessionRecord(url.absoluteString)!["start"] as! NSNumber
+func waitFor(_ seconds:TimeInterval) {
+    RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+}
+waitFor(4)
+center.post(name:NSWorkspace.willSleepNotification, object:nil)
+waitFor(2)
+center.post(name:NSWorkspace.didWakeNotification, object:nil)
+center.post(name:NSWorkspace.didWakeNotification, object:nil)
+waitFor(7)
+precondition(sessionRecord(url.absoluteString)!["start"] as! NSNumber == start)
+center.post(name:NSWorkspace.willSleepNotification, object:nil)
+sleeper.stop()
+center.post(name:NSWorkspace.didWakeNotification, object:nil)
+waitFor(10)
+let values = sleeper.store.queue.sync { sleeper.store.durations }
+precondition(!sleeper.running && values.count == 3 && values[0] == 0 && values[1] == 0 && abs(values[2]-5)<2)
 for (index, collector) in collectors.enumerated() {
     collector.stop()
     let durations = collector.store.queue.sync { collector.store.durations }

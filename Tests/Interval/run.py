@@ -3,7 +3,7 @@ from threading import Thread
 from time import monotonic
 import subprocess
 
-requests = {'/10': [], '/16': []}
+requests = {'/sleep': [], '/10': [], '/16': []}
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -16,6 +16,8 @@ with HTTPServer(('127.0.0.1', 18765), Handler) as server:
     Thread(target=server.serve_forever, daemon=True).start()
     subprocess.run(['./interval-test'], check=True, timeout=40)
     server.shutdown()
+a,b,c = requests['/sleep']
+assert abs(b-a-6)<0.9 and abs(c-b-5)<1.5
 for path, count in [('/10', 3), ('/16', 2)]:
     times = requests[path]
     assert len(times) == count, times
