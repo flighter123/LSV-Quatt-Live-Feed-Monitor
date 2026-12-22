@@ -9,7 +9,7 @@ final class FeedStore {
     }
 }
 
-let collectors = [10, 16].map { interval -> Collector in
+let collectors = [10, 30].map { interval -> Collector in
     let collector = Collector(store:FeedStore())
     collector.start(url:URL(string:"http://127.0.0.1:18765/\(interval)")!, interval:interval)
     return collector
@@ -32,13 +32,13 @@ precondition(sessionRecord(url.absoluteString)!["start"] as! NSNumber == start)
 center.post(name:NSWorkspace.willSleepNotification, object:nil)
 sleeper.stop()
 center.post(name:NSWorkspace.didWakeNotification, object:nil)
-waitFor(10)
+waitFor(20)
 let values = sleeper.store.queue.sync { sleeper.store.durations }
 precondition(!sleeper.running && values.count == 3 && values[0] == 0 && values[1] == 0 && abs(values[2]-5)<2)
 for (index, collector) in collectors.enumerated() {
     collector.stop()
     let durations = collector.store.queue.sync { collector.store.durations }
     print(durations)
-    precondition(durations.first == 0 && durations.count == (index == 0 ? 3 : 2))
-    precondition(durations.dropFirst().allSatisfy { abs($0 - (index == 0 ? 10 : 16)) < 2 })
+    precondition(durations.first == 0 && durations.count == (index == 0 ? 4 : 2))
+    precondition(durations.dropFirst().allSatisfy { abs($0 - (index == 0 ? 10 : 30)) < 2 })
 }

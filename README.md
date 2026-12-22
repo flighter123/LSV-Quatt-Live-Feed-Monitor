@@ -2,9 +2,9 @@
 
 Volg het stroomverbruik, de warmteproductie en het rendement van je Quatt Hybride op je Mac. De app leest de lokale CiC-datafeed uit en bewaart je metingen op je Mac. Je hebt geen account of abonnement nodig.
 
-**[Download v4.4.1 Universal voor Intel en Apple Silicon](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.1/Quatt-Monitor-4.4.1-Universal.zip)** · [Handleiding](HANDLEIDING.md) · [Versiegegevens](CHANGELOG.md)
+**[Download v4.4.2 Universal voor Intel en Apple Silicon](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.2/Quatt-Monitor-4.4.2-Universal.zip)** · [Handleiding](HANDLEIDING.md) · [Versiegegevens](CHANGELOG.md)
 
-Download ook de [SHA-256-controlesom](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.1/SHA256SUMS). De app is lokaal ondertekend en niet door Apple genotariseerd. macOS kan bij het openen een waarschuwing tonen.
+Download ook de [SHA-256-controlesom](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.2/SHA256SUMS). De app is lokaal ondertekend en niet door Apple genotariseerd. macOS kan bij het openen een waarschuwing tonen.
 
 ## Aan de slag
 
@@ -18,7 +18,7 @@ Laat je Mac wakker en de app open tijdens het meten. Je kunt later de historie b
 
 ## Controleer de download
 
-Open Terminal in de map met `Quatt-Monitor-4.4.1-Universal.zip` en `SHA256SUMS`. Controleer vóór het uitpakken of de uitkomst **OK** is.
+Open Terminal in de map met `Quatt-Monitor-4.4.2-Universal.zip` en `SHA256SUMS`. Controleer vóór het uitpakken of de uitkomst **OK** is.
 
 ```sh
 shasum -a 256 -c SHA256SUMS

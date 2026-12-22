@@ -213,7 +213,7 @@ final class FeedStore {
         let lines = contents.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
         let expected = ["Tijd ISO","Duur seconden","Bedrijfsmodus","Verwarmingsstart"] + numericFields
         guard let header = lines.first, header.components(separatedBy: ";") == expected else {
-            throw StoreError.sql("Geen ondersteund Quatt-CSV-bestand. Gebruik een ongewijzigde CSV-export van de monitor (4.2 t/m 4.4.1).")
+            throw StoreError.sql("Geen ondersteund Quatt-CSV-bestand. Gebruik een ongewijzigde CSV-export van de monitor (4.2 t/m 4.4.2).")
         }
         let iso = ISO8601DateFormatter()
         let precise = ISO8601DateFormatter(); precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

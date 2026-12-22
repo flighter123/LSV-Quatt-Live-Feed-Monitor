@@ -1,5 +1,10 @@
 # Versies
 
+## 4.4.2 (build 8)
+
+- De CiC wordt direct bij de start uitgelezen en daarna eenmaal per ingesteld interval (standaard 10 seconden). De app slaat elke geldige meting op.
+- Na de slaapstand gaat een actieve meting verder in dezelfde sessie. De eerste geldige meting na het ontwaken telt voor nul seconden. Een gestopte meting blijft gestopt.
+
 ## 4.4.1 (build 7)
 - Rendement toont per periode de geschatte gasbesparing, stroomkosten en het verschil in euro’s.
 
