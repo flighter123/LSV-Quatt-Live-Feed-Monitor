@@ -6,7 +6,16 @@ Gebruik een Mac met de Xcode Command Line Tools. Installeer deze zo nodig met `x
 ./build.sh
 ```
 
-Het script maakt een nieuwe map onder `build/` en toont aan het einde het pad naar de app. Het gebruikt de architectuur van je Terminal-sessie. Gebruik op Apple Silicon een native Terminal zonder Rosetta. Het script maakt een lokale ad-hocondertekening. Deze is alleen bedoeld voor eigen gebruik.
+Gebruik een macOS SDK met ondersteuning voor arm64 en x86_64. Het script compileert beide versies en combineert ze met lipo. In `build/` verschijnen voor versie 4.4 de volgende bestanden.
+
+- `Quatt-Monitor-4.4-Apple-Silicon.zip` voor Apple Silicon
+- `Quatt-Monitor-4.4-Intel.zip` voor Intel
+- `Quatt-Monitor-4.4-Universal.zip` voor beide
+- `SHA256SUMS` voor de drie archieven
+
+De versie en het minimale systeem komen uit Info.plist. Iedere ZIP bevat dezelfde appnaam. Pak de varianten voor tests in aparte mappen uit. Het script controleert de architecturen, de lokale ad-hocondertekening en de ZIP-integriteit. Bestaande bestanden met dezelfde naam worden na de controles vervangen.
+
+Controleer de archieven achteraf met `(cd build && shasum -a 256 -c SHA256SUMS)`. De controlesommen in de hoofdmap horen bij de bestaande GitHub-release.
 
 ## Controle voor publicatie
 
