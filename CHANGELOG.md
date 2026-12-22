@@ -1,5 +1,9 @@
 # Versies
 
+## 4.4.2 (build 7)
+
+Het appicoon verschijnt weer naast de naam in de zijbalk. De build controleert of het PNG-bestand ongewijzigd in de uitgepakte app staat.
+
 ## 4.4.1 (build 6)
 - Rendement toont per periode de geschatte gasbesparing, stroomkosten en het verschil in euro’s.
 

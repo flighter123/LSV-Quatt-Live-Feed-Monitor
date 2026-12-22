@@ -2,7 +2,7 @@ name: macOS Universal
 on:
   workflow_dispatch:
   push:
-    branches: [docs/macos-distributie, main, fix/dashboard-4.4.1]
+    branches: [docs/macos-distributie, main, fix/sidebar-icon]
     paths: ['Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
 permissions:
   contents: read

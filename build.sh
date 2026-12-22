@@ -9,7 +9,7 @@ app="$work/Quatt Hybride Live Feed Monitor.app"
 icons="$work/AppIcon.iconset"
 mkdir -p "$app/Contents/"{MacOS,Resources} "$icons"
 cp Resources/Info.plist "$app/Contents/"
-cp Resources/Quatt-live-monitor.html "$app/Contents/Resources/"
+cp Resources/Quatt-live-monitor.html Resources/AppIcon.png "$app/Contents/Resources/"
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
     suffix=""
@@ -53,6 +53,7 @@ ditto -c -k --keepParent "$app" "$work/$zip"
   ditto -x -k "$zip" verify
   restored="verify/Quatt Hybride Live Feed Monitor.app"
   codesign --verify --strict --all-architectures "$restored"
+  cmp ../../Resources/AppIcon.png "$restored/Contents/Resources/AppIcon.png"
   xcrun lipo "$restored/Contents/MacOS/QuattFeed" -verify_arch arm64 x86_64
   shasum -a 256 "$zip" > SHA256SUMS
   shasum -a 256 -c SHA256SUMS
