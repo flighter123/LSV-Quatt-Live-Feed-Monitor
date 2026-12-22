@@ -1,0 +1,22 @@
+name: Universal 4.4.2 naar conceptrelease
+on:
+  push:
+    branches: [release/transfer-v442]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh api "repos/$GH_REPO/actions/artifacts/17580062385/zip" > artifact.zip
+          echo "e81ca9ee31ea66fff9bd80120eba7d510c9beed8129ae3cea168b9f583854816  artifact.zip" | sha256sum -c -
+          unzip artifact.zip
+          sha256sum -c SHA256SUMS
+          test "$(gh release view v4.4.2 --json isDraft --jq .isDraft)" = true
+          gh release upload v4.4.2 Quatt-Monitor-4.4.2-Universal.zip SHA256SUMS
