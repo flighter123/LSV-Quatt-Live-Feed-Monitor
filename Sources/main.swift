@@ -31,13 +31,56 @@ final class MonitorController: NSObject, NSApplicationDelegate, WKScriptMessageH
     private let importedAddress = "csv-import"
     private var importedName = ""
     private var collector: Collector!
+    private var catalog:ContinuationCatalog!
+    private var continuation:ContinuationRecord?
+    private func switchCollector(to database:FeedStore,continued:Bool) {
+        if let previous=collector {previous.callback=nil;previous.store.queue.sync{}}
+        collector=Collector(store:database,storageAddress:continued ? importedAddress:nil)
+        collector.callback = { [weak self] value in self?.sendLive(value) }
+    }
+    private func selectImport(_ database:FeedStore,name:String,record:ContinuationRecord?) {
+        importedStore=database;importedName=name;continuation=record
+        catalog.select(record?.id)
+            switchCollector(to:record == nil ? store!:database,continued:record != nil)
+    }
+    private func closeImport() {
+        importedStore=nil;importedName="";continuation=nil;catalog.select(nil)
+        switchCollector(to:store,continued:false)
+    }
+    private func importInfo(_ summary:SessionSummary)->[String:Any] {
+        var info:[String:Any]=["name":importedName,"count":summary.count,"continued":continuation != nil,"summary":summary.dictionary]
+        if let record=continuation {
+            info["importedCount"]=record.importedCount
+            info["newCount"]=max(0,summary.count-record.importedCount)
+            if let endpoint=record.endpoint{info["endpoint"]=endpoint}
+            if let lastResume=record.lastResume{info["lastResume"]=lastResume}
+            if let path=importedStore?.url.path{info["databasePath"]=path}
+        }
+        return info
+    }
+    private func dateLabel(_ stamp:Int64)->String {
+        let formatter=DateFormatter();formatter.dateStyle = .medium;formatter.timeStyle = .medium
+        return formatter.string(from:Date(timeIntervalSince1970:Double(stamp)/1000))
+    }
+    private func durationLabel(_ seconds:Double)->String {
+        let f=DateComponentsFormatter();f.allowedUnits=[.day,.hour,.minute,.second];f.unitsStyle = .abbreviated;f.maximumUnitCount=3
+        return f.string(from:max(0,seconds)) ?? "—"
+    }
     private func recordingInterval() -> Int {
         let n = (UserDefaults.standard.dictionary(forKey:"dashboardPreferences")?["interval"] as? NSNumber)?.intValue ?? 10
         return (5...3600).contains(n) ? n : 10
     }
     private func hours(_ body:[String:Any])->Int { let n=(body["hours"] as? NSNumber)?.intValue ?? 0; return [-1,0,1,6,24,168,720,2160,8760].contains(n) ? n:-1 }
     func applicationDidFinishLaunching(_ notification: Notification) {
-        do { store=try FeedStore();collector=Collector(store:store) }
+        do {
+            store=try FeedStore()
+            catalog=ContinuationCatalog(root:store.url.deletingLastPathComponent().appendingPathComponent("resumed-sessions",isDirectory:true))
+            switchCollector(to:store,continued:false)
+            if let record=catalog.selected() {
+                do { let database=try catalog.open(record);selectImport(database,name:record.name,record:record) }
+                catch {catalog.select(nil);let alert=NSAlert();alert.messageText="Hervatte sessie kon niet worden geopend";alert.informativeText=error.localizedDescription;alert.runModal()}
+            }
+        }
         catch { let alert=NSAlert();alert.messageText="Lokale database kan niet worden geopend";alert.informativeText=error.localizedDescription;alert.runModal();NSApp.terminate(nil);return }
         collector.callback = { [weak self] value in self?.sendLive(value) }
         let configuration = WKWebViewConfiguration()
@@ -108,10 +151,28 @@ final class MonitorController: NSObject, NSApplicationDelegate, WKScriptMessageH
             var prefs:[String:Any]=["networkSeen":defaults.bool(forKey:"quattReadSucceeded"),"snapshot":collector.snapshot(),"databasePath":store.url.path]
             if let address=defaults.string(forKey:"lastVerifiedQuattAddress"){prefs["address"]=address}
             if let settings=defaults.dictionary(forKey:"dashboardPreferences"){prefs["settings"]=settings}
+            if let database=importedStore,let summary=try? database.queue.sync(execute:{try database.sessionSummary(address:importedAddress)}){prefs["importInfo"]=importInfo(summary)}
             reply(id,value:prefs)
         case "start":
             guard !collector.running, !importing, !deletingData else{reply(id,error:"Stop eerst de meting of wacht tot de gegevensbewerking klaar is.");return}
             guard let raw=body["url"] as? String,let url=validatedQuattURL(raw)else{reply(id,error:"Gebruik een geldig lokaal IPv4-adres van de Quatt.");return}
+            if var record=continuation,let database=importedStore {
+                do {
+                    let summary=try database.queue.sync{try database.sessionSummary(address:importedAddress)}
+                    guard summary.last<nowMs() else {reply(id,error:"De laatste registratie ligt niet vóór de huidige tijd. Controleer de Mac-klok.");return}
+                    if record.endpoint != url.absoluteString {
+                        let alert=NSAlert();alert.alertStyle = .warning;alert.messageText="Dezelfde Quatt-installatie?"
+                        alert.informativeText="Bevestig dat de geïmporteerde metingen en dit CiC-adres bij dezelfde installatie horen. Het CSV-bestand bevat geen verifieerbare installatie-ID. De eerste nieuwe meting telt voor nul seconden."
+                        alert.addButton(withTitle:"Bevestig en start");alert.addButton(withTitle:"Annuleer")
+                        guard alert.runModal() == .alertFirstButtonReturn else{reply(id,value:["cancelled":true]);return}
+                    }
+                    record.endpoint=url.absoluteString;record.lastResume=nowMs()
+                    try catalog.save(record);continuation=record
+                    collector.start(url:url,interval:recordingInterval(),minimumTimestamp:summary.last)
+                    reply(id,value:collector.snapshot())
+                } catch {reply(id,error:error.localizedDescription)}
+                return
+            }
             if importedStore != nil {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
@@ -120,7 +181,7 @@ final class MonitorController: NSObject, NSApplicationDelegate, WKScriptMessageH
                 alert.addButton(withTitle:"Annuleer")
                 alert.addButton(withTitle:"Wis CSV en start")
                 guard alert.runModal() == .alertSecondButtonReturn else { reply(id,value:["cancelled":true]); return }
-                importedStore = nil; importedName = ""
+                closeImport()
             }
             collector.start(url:url,interval:recordingInterval());reply(id,value:collector.snapshot())
         case "importCSV":
@@ -134,24 +195,73 @@ final class MonitorController: NSObject, NSApplicationDelegate, WKScriptMessageH
                 DispatchQueue.global(qos:.userInitiated).async {
                     do {
                         let database = try FeedStore(inMemory:true)
-                        let count = try database.importCSV(from:source,address:self.importedAddress)
+                        _ = try database.importCSV(from:source,address:self.importedAddress)
+                        let summary=try database.sessionSummary(address:self.importedAddress)
                         DispatchQueue.main.async {
-                            self.importedStore=database; self.importedName=source.lastPathComponent; self.importing=false
-                            self.reply(id,value:["name":self.importedName,"count":count])
+                            let age=max(0,Double(nowMs()-summary.last)/1000)
+                            let recency=ImportRecency.classify(seconds:age)
+                            let alert=NSAlert();alert.messageText="Hoe wil je de meetsessie importeren?"
+                            alert.informativeText="\(source.lastPathComponent)\n\(summary.count) meetpunten\nEerste: \(self.dateLabel(summary.first))\nLaatste: \(self.dateLabel(summary.last))\nMeetperiode: \(self.durationLabel(Double(summary.last-summary.first)/1000))\nSinds laatste meting: \(self.durationLabel(age))\n\n\(recency.advice)\n\nVoortzetten bewaart een afzonderlijke sessie; het bronbestand en oorspronkelijke live-historie blijven ongewijzigd."
+                            alert.addButton(withTitle:recency.analysisPreferred ? "Alleen analyseren":"Meetsessie voortzetten")
+                            alert.addButton(withTitle:recency.analysisPreferred ? "Meetsessie voortzetten":"Alleen analyseren")
+                            alert.addButton(withTitle:"Annuleer")
+                            let choice=alert.runModal()
+                            guard choice == .alertFirstButtonReturn || choice == .alertSecondButtonReturn else{self.importing=false;self.reply(id,value:false);return}
+                            let resume=recency.analysisPreferred ? choice == .alertSecondButtonReturn:choice == .alertFirstButtonReturn
+                            if !resume {
+                                self.selectImport(database,name:source.lastPathComponent,record:nil);self.importing=false
+                                self.reply(id,value:self.importInfo(summary));return
+                            }
+                            let record=ContinuationRecord(name:source.lastPathComponent,summary:summary)
+                            DispatchQueue.global(qos:.userInitiated).async {
+                                do {
+                                    let persistent=try self.catalog.create(record,from:database)
+                                    DispatchQueue.main.async {
+                                        self.selectImport(persistent,name:record.name,record:record);self.importing=false
+                                        self.reply(id,value:self.importInfo(summary))
+                                    }
+                                }catch{DispatchQueue.main.async{self.importing=false;self.reply(id,error:error.localizedDescription)}}
+                            }
                         }
                     } catch { DispatchQueue.main.async { self.importing=false; self.reply(id,error:error.localizedDescription) } }
                 }
             }
+        case "openContinuations":
+            guard !collector.running,!importing,!deletingData else{reply(id,error:"Stop eerst de meting.");return}
+            let records=catalog.records()
+            guard !records.isEmpty else{reply(id,error:"Er zijn nog geen hervatte meetsessies.");return}
+            let alert=NSAlert();alert.messageText="Open een hervatte meetsessie"
+            alert.informativeText="Elke sessie staat lokaal in een afzonderlijke database."
+            let picker=NSPopUpButton(frame:NSRect(x:0,y:0,width:440,height:26),pullsDown:false)
+            picker.addItems(withTitles:records.map{"\($0.name) · \(dateLabel($0.importedLast))"})
+            alert.accessoryView=picker;alert.addButton(withTitle:"Open");alert.addButton(withTitle:"Annuleer")
+            guard alert.runModal() == .alertFirstButtonReturn,records.indices.contains(picker.indexOfSelectedItem) else{reply(id,value:false);return}
+            let record=records[picker.indexOfSelectedItem]
+            do {
+                let database=try catalog.open(record)
+                let summary=try database.sessionSummary(address:importedAddress)
+                selectImport(database,name:record.name,record:record)
+                reply(id,value:importInfo(summary))
+            }catch{reply(id,error:error.localizedDescription)}
         case "stop":
-            guard importedStore == nil else { reply(id,error:"CSV-weergave is geen live-meting."); return }
+            guard importedStore == nil || continuation != nil else { reply(id,error:"CSV-weergave is geen live-meting."); return }
             collector.stop();reply(id,value:collector.snapshot())
         case "history":
             if let database = importedStore {
                 let h = hours(body), address = importedAddress
+                let running=continuation != nil && collector.running
+                let record=continuation
                 database.queue.async {
                     do {
-                        let rows = try database.history(address:address,hours:h == -1 ? 0 : h,now:nowMs(),running:false,sessionStart:nil,sessionEnd:nil)
-                        DispatchQueue.main.async { self.reply(id,value:rows) }
+                        var rows = try database.history(address:address,hours:h == -1 ? 0 : h,now:nowMs(),running:running,sessionStart:nil,sessionEnd:nil)
+                        if let record=record {
+                            let summary=try database.sessionSummary(address:address)
+                            var info=summary.dictionary;info["importedCount"]=record.importedCount;info["newCount"]=max(0,summary.count-record.importedCount)
+                            if let lastResume=record.lastResume{info["lastResume"]=lastResume}
+                            rows["continuationSummary"]=info
+                        }
+                        let response=rows
+                        DispatchQueue.main.async { self.reply(id,value:response) }
                     } catch { DispatchQueue.main.async { self.reply(id,error:error.localizedDescription) } }
                 }
                 return
@@ -177,16 +287,19 @@ final class MonitorController: NSObject, NSApplicationDelegate, WKScriptMessageH
         case "deleteAllData":
             guard !collector.running,!deletingData,!importing else{reply(id,error:"Stop eerst de meting.");return}
             if importedStore != nil {
+                if continuation != nil {
+                    closeImport();reply(id,value:true);return
+                }
                 let alert=NSAlert(); alert.messageText="Geïmporteerde meetdata wissen?"
                 alert.informativeText="Alleen de CSV-weergave wordt gewist. Het CSV-bestand en eerdere live-metingen blijven intact."
                 alert.addButton(withTitle:"Annuleer"); alert.addButton(withTitle:"Wis CSV")
-                if alert.runModal() == .alertSecondButtonReturn { importedStore=nil; importedName=""; reply(id,value:true) }
+                if alert.runModal() == .alertSecondButtonReturn { closeImport();reply(id,value:true) }
                 else { reply(id,value:false) }
                 return
             }
             deletingData=true
             let alert=NSAlert();alert.alertStyle = .warning;alert.messageText="Alle meetdata definitief wissen?"
-            alert.informativeText="Alle opgeslagen meetpunten van ALLE Quatt-adressen worden verwijderd. Dit kan niet ongedaan worden gemaakt. Je adres, tarieven, instellingen en eerder geëxporteerde CSV-bestanden blijven behouden."
+            alert.informativeText="Alle opgeslagen meetpunten van ALLE Quatt-adressen in de normale live-database worden verwijderd. Dit kan niet ongedaan worden gemaakt. Afzonderlijke hervatte sessies, adres, tarieven, instellingen en eerder geëxporteerde CSV-bestanden blijven behouden."
             alert.addButton(withTitle:"Annuleer");alert.addButton(withTitle:"Wis alle data")
             guard alert.runModal() == .alertSecondButtonReturn else{deletingData=false;reply(id,value:false);return}
             let database=store!
@@ -196,9 +309,10 @@ final class MonitorController: NSObject, NSApplicationDelegate, WKScriptMessageH
                 }}catch{DispatchQueue.main.async{self.deletingData=false;self.reply(id,error:error.localizedDescription)}}
             }
         case "export":
+            guard !collector.running else{reply(id,error:"Stop eerst de meting voordat je CSV exporteert.");return}
             if let database = importedStore {
                 let h=hours(body), address=importedAddress
-                let panel=NSSavePanel(); panel.title="Geïmporteerde meetgegevens exporteren"; panel.nameFieldStringValue="Quatt-CSV-selectie.csv"; panel.allowedFileTypes=["csv"]
+                let panel=NSSavePanel(); panel.title=continuation != nil ? "Hervatte meetgegevens exporteren":"Geïmporteerde meetgegevens exporteren"; panel.nameFieldStringValue=continuation != nil ? "Quatt-Live-Feed-hervatte-sessie.csv":"Quatt-CSV-selectie.csv"; panel.allowedFileTypes=["csv"]
                 panel.beginSheetModal(for:window) { response in
                     guard response == .OK,let dest=panel.url else { self.reply(id,value:false); return }
                     database.queue.async {
@@ -274,3 +388,4 @@ let controller = MonitorController()
 app.setActivationPolicy(.regular)
 app.delegate = controller
 app.run()
+

@@ -29,8 +29,23 @@ func boolean(_ data:[String:Any],_ key:String)->Double? {
     if let n=valueAt(data,key) as? NSNumber,CFGetTypeID(n)==CFBooleanGetTypeID(){return n.boolValue ? 1:0}
     return nil
 }
+// A tiny numerical tolerance fixes binary floating-point representation at ±0.3 °C.
+func comfortFlag(indoor:Double, setpoint:Double)->Double {
+    abs(indoor-setpoint) <= 0.3 + 1e-9 ? 1.0 : 0.0
+}
+// Only an observed transition 0 -> 2 is evidence of a possible heating compressor start.
+// Other/unknown working modes and gaps are not classified as zero starts.
+func compressorStartFlag(previous:Double?, current:Double?, duration:Double)->Double? {
+    guard duration > 0, let p=previous, let c=current,
+          [0.0,2.0].contains(p), [0.0,2.0].contains(c) else { return nil }
+    return p == 0 && c == 2 ? 1.0 : 0.0
+}
+func validCiCTimestamp(_ value:Double)->Bool {
+    value.isFinite && value > 0 && value <= 9_007_199_254_740_991 && value.rounded(.towardZero) == value
+}
 func normalized(_ data:[String:Any],ts:Int64)->[String:Any] {
     var row:[String:Any]=["t":ts]
+    if let source=number(data,"time.ts"),validCiCTimestamp(source){row["cicTimestampMs"]=source}
     let map=["outside":"hp1.temperatureOutside","indoor":"thermostat.otFtRoomTemperature","roomSet":"thermostat.otFtRoomSetpoint","target":"thermostat.otFtControlSetpoint","tin":"hp1.temperatureWaterIn","tout":"hp1.temperatureWaterOut","flow":"qc.flowRateFiltered","input":"hp1.powerInput","total":"qc.installationElectricalPower","heat":"hp1.power","boilerSupply":"flowMeter.waterSupplyTemperature","boilerPressure":"boiler.otFbWaterPressure","boilerIn":"boiler.otFbSupplyInletTemperature","boilerOut":"boiler.otFbSupplyOutletTemperature","dhwFlow":"boiler.otFbDhwFlowRate","dhwTemp":"boiler.otFbDhwTemperature","electricPrice":"qc.electricityPriceUsed","gasPrice":"qc.gasPriceUsed","limitW":"eebus.powerLimit.limitW","modeCode":"qc.supervisoryControlMode","maxWater":"system.chMaxWaterTemperature","hpMode":"hp1.getMainWorkingMode","limitAction":"qc.eebusLimitAction"]
     for(k,p) in map{if let n=number(data,p){row[k]=n}}
     let flags=["silent":"hp1.silentModeStatus","limited":"hp1.limitedByCop","flame":"boiler.otFbFlameOn","cooling":"thermostat.otFtCoolingEnabled","heating":"thermostat.otFtChEnabled","boilerCH":"boiler.otFbChModeActive","boilerDHW":"boiler.otFbDhwActive","limitActive":"eebus.powerLimit.active","eebusEnabled":"eebus.settings.enabled"]
@@ -42,7 +57,7 @@ func normalized(_ data:[String:Any],ts:Int64)->[String:Any] {
     } else {mode="unknown"}
     row["mode"]=mode
     if (mode=="hp" || mode=="both"),let p=row["input"] as? Double,p>0,let q=row["heat"] as? Double,q>0{row["cop"]=q/p}
-    if let r=row["indoor"] as? Double,let s=row["roomSet"] as? Double{row["comfort"]=abs(r-s)<=0.3 ? 1.0:0.0}
+    if let r=row["indoor"] as? Double,let s=row["roomSet"] as? Double{row["comfort"]=comfortFlag(indoor:r,setpoint:s)}
     return row
 }
 
@@ -61,6 +76,9 @@ final class Collector: NSObject {
     private var generation=0
     private var intervalSeconds = 10
     private var lastRecord:Int64?, lastSourceTimestamp:Double?, lastSourceChange:Int64?, lastMode:String?
+    private var lastHPMode:Double?
+    private let storageAddress:String?
+    private var timestampFloor:Int64?
     private var continuityBroken=true
     private var storageIssue:String?
     private(set) var running=false
@@ -70,8 +88,9 @@ final class Collector: NSObject {
     private(set) var detail=""
     var address:String?{target.map(baseAddress)}
     private var suspended = false
-    init(store:FeedStore, notifications:NotificationCenter = NSWorkspace.shared.notificationCenter){
+    init(store:FeedStore, notifications:NotificationCenter = NSWorkspace.shared.notificationCenter, storageAddress:String? = nil){
         self.store = store
+        self.storageAddress=storageAddress
         super.init()
         notifications.addObserver(self, selector:#selector(willSleep(_:)), name:NSWorkspace.willSleepNotification, object:nil)
         notifications.addObserver(self, selector:#selector(didWake(_:)), name:NSWorkspace.didWakeNotification, object:nil)
@@ -101,6 +120,7 @@ final class Collector: NSObject {
         suspended = false
         lastRecord = nil
         lastMode = nil
+        lastHPMode = nil
         lastSourceTimestamp = nil
         lastSourceChange = nil
         detail = "Opnieuw verbinden met Quatt…"
@@ -115,8 +135,11 @@ final class Collector: NSObject {
         return d
     }
     func publish(){callback?(snapshot())}
-    func start(url:URL, interval:Int){
-        stop(publish:false);intervalSeconds=min(3600,max(5,interval));target=url;saveSessionRecord(url.absoluteString,start:nowMs());latest=nil;lastStored=nil;lastRecord=nil;lastMode=nil;lastSourceTimestamp=nil;lastSourceChange=nil;continuityBroken=true;storageIssue=nil;running=true;status="connecting";detail="Verbinding maken…";publish()
+    func start(url:URL, interval:Int, minimumTimestamp:Int64? = nil){
+        stop(publish:false);intervalSeconds=min(3600,max(5,interval));target=url
+        if storageAddress==nil {saveSessionRecord(url.absoluteString,start:nowMs())}
+        timestampFloor=minimumTimestamp
+        latest=nil;lastStored=nil;lastRecord=nil;lastMode=nil;lastHPMode=nil;lastSourceTimestamp=nil;lastSourceChange=nil;continuityBroken=true;storageIssue=nil;running=true;status="connecting";detail="Verbinding maken…";publish()
         beginPolling()
     }
     private func beginPolling() {
@@ -125,7 +148,7 @@ final class Collector: NSObject {
         timer=t;RunLoop.main.add(t,forMode:.common);poll()
     }
     func stop(publish notify:Bool=true){
-        if running,let url=target,let start=(sessionRecord(url.absoluteString)?["start"] as? NSNumber)?.int64Value {
+        if storageAddress==nil,running,let url=target,let start=(sessionRecord(url.absoluteString)?["start"] as? NSNumber)?.int64Value {
             saveSessionRecord(url.absoluteString,start:start,end:nowMs())
         }
         running=false;suspended=false;cancelPolling();status="idle";detail="Meting gestopt";latest=nil
@@ -151,13 +174,17 @@ final class Collector: NSObject {
                 guard let http=response as? HTTPURLResponse,(200...299).contains(http.statusCode)else{self.failure("HTTP "+String((response as? HTTPURLResponse)?.statusCode ?? 0));return}
                 guard let data=data,data.count<=2*1024*1024,let obj=try? JSONSerialization.jsonObject(with:data),let dict=obj as? [String:Any]else{self.failure("Geen geldige Quatt JSON-data.");return}
                 let now=nowMs()
+                // In a resumed dataset never overwrite an imported or previously saved timestamp.
+                if self.storageAddress != nil,let floor=self.timestampFloor,now<=floor {
+                    self.failure("De Mac-klok loopt niet voorbij het laatste meetpunt. Controleer de systeemtijd.");return
+                }
                 if let stamp=number(dict,"time.ts"){
                     if stamp != self.lastSourceTimestamp{self.lastSourceTimestamp=stamp;self.lastSourceChange=now}
                     else if now-(self.lastSourceChange ?? now)>5000{self.failure("De tijdstempel van de Quatt verandert niet.");return}
                 }
-                let row=normalized(dict,ts:now)
+                var row=normalized(dict,ts:now)
                 guard row["tin"] != nil,row["tout"] != nil else{self.failure("Geldige Quatt watertemperaturen ontbreken.");return}
-                self.latest=row;self.status=self.storageIssue==nil ? "live":"storageError";self.detail=self.storageIssue ?? "Verbonden met Quatt"
+                self.status=self.storageIssue==nil ? "live":"storageError";self.detail=self.storageIssue ?? "Verbonden met Quatt"
                 UserDefaults.standard.set(true,forKey:"quattReadSucceeded")
                 UserDefaults.standard.set(baseAddress(url),forKey:"lastVerifiedQuattAddress")
                 // Each successful scheduled request produces one sample.
@@ -167,10 +194,16 @@ final class Collector: NSObject {
                 let mode=row["mode"] as? String ?? "unknown"
                 let prev=self.lastMode ?? "unknown"
                 let start=(dur>0 && ["off","gas"].contains(prev) && ["hp","both"].contains(mode)) ? 1:0
+                let hpMode=row["hpMode"] as? Double
+                if let flag=compressorStartFlag(previous:self.lastHPMode,current:hpMode,duration:dur){row["compressorStart"]=flag}
+                self.lastHPMode=hpMode
+                self.latest=row
                 self.lastRecord=now;self.lastMode=mode;self.continuityBroken=false
-                let addr=url.absoluteString
+                let addr=self.storageAddress ?? url.absoluteString
+                if self.storageAddress != nil {self.timestampFloor=now}
+                let storedRow=row
                 self.store.queue.async{
-                    do{try self.store.append(address:addr,sample:row,duration:dur,starts:start)
+                    do{try self.store.append(address:addr,sample:storedRow,duration:dur,starts:start)
                         DispatchQueue.main.async{if self.generation==gen{self.lastStored=now;self.storageIssue=nil;self.status="live";self.detail="Verbonden met Quatt";self.publish()}}
                     }catch{DispatchQueue.main.async{if self.generation==gen{self.continuityBroken=true;self.storageIssue="Opslag mislukt: "+error.localizedDescription;self.detail=self.storageIssue ?? "Opslag mislukt";self.status="storageError";self.publish()}}}
                 }
@@ -180,3 +213,4 @@ final class Collector: NSObject {
         self.task=task;task.resume()
     }
 }
+

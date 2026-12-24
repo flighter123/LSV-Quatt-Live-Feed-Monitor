@@ -7,6 +7,20 @@ enum StoreError: Error, LocalizedError {
     var errorDescription: String? { if case let .sql(s) = self { return s }; return "Databasefout" }
 }
 let numericFields = ["outside","indoor","roomSet","target","tin","tout","delta","flow","input","total","heat","cop","boilerSupply","boilerPressure","boilerIn","boilerOut","dhwFlow","dhwTemp","electricPrice","gasPrice","limitW","modeCode","maxWater","silent","limited","flame","cooling","heating","boilerCH","boilerDHW","limitActive","eebusEnabled","comfort","hpMode","limitAction"]
+// Keep the original 39-column CSV prefix stable; new, nullable columns go last.
+let extraFields = ["compressorStart","cicTimestampMs"]
+let storedFields = numericFields + extraFields
+let legacyCSVHeader = ["Tijd ISO","Duur seconden","Bedrijfsmodus","Verwarmingsstart"] + numericFields
+let currentCSVHeader = legacyCSVHeader + extraFields
+struct SessionSummary {
+    let count:Int
+    let first:Int64
+    let last:Int64
+    let measuredSeconds:Double
+    let breaks:Int
+    let gapSeconds:Double
+    var dictionary:[String:Any] {["count":count,"first":first,"last":last,"measuredSeconds":measuredSeconds,"breaks":breaks,"gapSeconds":gapSeconds]}
+}
 let modeKeys = ["off","hp","both","gas","cool","protect","other","unknown"]
 
 final class FeedStore {
@@ -18,14 +32,16 @@ final class FeedStore {
     private var cacheAddress:String?, cacheFrom:Int64?, cacheBucket:Int64?
     private var cacheRows=[[String:Any]]()
 
-    init(inMemory: Bool = false) throws {
+    init(inMemory: Bool = false, databaseURL: URL? = nil) throws {
         let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Quatt Live Feed Monitor", isDirectory: true)
-        if !inMemory { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
-        url = root.appendingPathComponent("feed.sqlite")
+        if !inMemory && databaseURL == nil { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
+        url = databaseURL ?? root.appendingPathComponent("feed.sqlite")
         guard sqlite3_open_v2(inMemory ? ":memory:" : url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw StoreError.sql("Database openen mislukt") }
         try execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;")
-        let columns = numericFields.map { "\"\($0)\" REAL" }.joined(separator: ",")
+        let columns = storedFields.map { "\"\($0)\" REAL" }.joined(separator: ",")
         try execute("CREATE TABLE IF NOT EXISTS samples (address TEXT NOT NULL, ts INTEGER NOT NULL, dur REAL NOT NULL, mode TEXT NOT NULL, starts INTEGER NOT NULL, \(columns), PRIMARY KEY(address,ts));")
+        // Existing databases gain only nullable columns; no old values are rewritten.
+        try migrateRegistrationColumns()
         try execute("CREATE INDEX IF NOT EXISTS samples_breaks ON samples(address,ts) WHERE dur<=0;")
     }
     deinit { sqlite3_close(db) }
@@ -36,6 +52,28 @@ final class FeedStore {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { throw err() }
         return stmt
     }
+    private func sampleColumns() throws -> Set<String> {
+        let stmt=try statement("PRAGMA table_info(samples)")
+        defer { sqlite3_finalize(stmt) }
+        var columns=Set<String>()
+        var rc=sqlite3_step(stmt)
+        while rc == SQLITE_ROW {
+            if let name=sqlite3_column_text(stmt,1){columns.insert(String(cString:name))}
+            rc=sqlite3_step(stmt)
+        }
+        guard rc == SQLITE_DONE else {throw err()}
+        return columns
+    }
+    private func migrateRegistrationColumns() throws {
+        try execute("BEGIN IMMEDIATE TRANSACTION")
+        do {
+            let existing=try sampleColumns()
+            for name in extraFields where !existing.contains(name) {
+                try execute("ALTER TABLE samples ADD COLUMN \"\(name)\" REAL")
+            }
+            try execute("COMMIT")
+        } catch {try? execute("ROLLBACK");throw error}
+    }
     private func text(_ stmt: OpaquePointer?, _ index: Int32, _ s: String) {
         sqlite3_bind_text(stmt,index,s,-1,transient)
     }
@@ -45,8 +83,8 @@ final class FeedStore {
         return sqlite3_column_double(stmt,index)
     }
     func append(address: String, sample: [String:Any], duration: Double, starts: Int) throws {
-        let columns = (["address","ts","dur","mode","starts"] + numericFields).map { "\"\($0)\"" }.joined(separator:",")
-        let placeholders = Array(repeating:"?",count:numericFields.count+5).joined(separator:",")
+        let columns = (["address","ts","dur","mode","starts"] + storedFields).map { "\"\($0)\"" }.joined(separator:",")
+        let placeholders = Array(repeating:"?",count:storedFields.count+5).joined(separator:",")
         let stmt = try statement("INSERT OR REPLACE INTO samples (\(columns)) VALUES (\(placeholders))")
         defer { sqlite3_finalize(stmt) }
         text(stmt,1,address)
@@ -54,7 +92,7 @@ final class FeedStore {
         sqlite3_bind_double(stmt,3,duration)
         text(stmt,4,sample["mode"] as? String ?? "unknown")
         sqlite3_bind_int(stmt,5,Int32(starts))
-        for (i,key) in numericFields.enumerated() {
+        for (i,key) in storedFields.enumerated() {
             if let n=sample[key] as? NSNumber, n.doubleValue.isFinite { sqlite3_bind_double(stmt,Int32(i+6),n.doubleValue) } else { sqlite3_bind_null(stmt,Int32(i+6)) }
         }
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw err() }
@@ -80,6 +118,31 @@ final class FeedStore {
         defer{sqlite3_finalize(stmt)};text(stmt,1,address)
         guard sqlite3_step(stmt)==SQLITE_ROW else{throw err()}
         return sqlite3_column_type(stmt,0)==SQLITE_NULL ? nil:sqlite3_column_int64(stmt,0)
+    }
+    // Called on the store queue (or before exposing a newly imported store).
+    func sessionSummary(address:String) throws -> SessionSummary {
+        let stmt=try statement("SELECT COUNT(*),MIN(ts),MAX(ts),COALESCE(SUM(dur),0),COALESCE(SUM(CASE WHEN dur<=0 THEN 1 ELSE 0 END),0) FROM samples WHERE address=?")
+        defer {sqlite3_finalize(stmt)};text(stmt,1,address)
+        guard sqlite3_step(stmt)==SQLITE_ROW else {throw err()}
+        let count=Int(sqlite3_column_int64(stmt,0))
+        guard count>0 else {throw StoreError.sql("De meetsessie bevat geen meetpunten.")}
+        let first=sqlite3_column_int64(stmt,1),last=sqlite3_column_int64(stmt,2)
+        let measured=sqlite3_column_double(stmt,3),breaks=Int(sqlite3_column_int64(stmt,4))
+        let firstStmt=try statement("SELECT dur FROM samples WHERE address=? ORDER BY ts LIMIT 1")
+        defer{sqlite3_finalize(firstStmt)};text(firstStmt,1,address)
+        guard sqlite3_step(firstStmt)==SQLITE_ROW else {throw err()}
+        let firstDuration=sqlite3_column_double(firstStmt,0)
+        return SessionSummary(count:count,first:first,last:last,measuredSeconds:measured,
+            breaks:max(0,breaks-(firstDuration<=0 ? 1:0)),
+            gapSeconds:max(0,Double(last-first)/1000-max(0,measured-firstDuration)))
+    }
+    // Copy the validated in-memory database, not the possibly changed source CSV.
+    // The destination is exclusively owned by this newly created continuation.
+    func copyValidatedImport(to destination:FeedStore) throws {
+        guard let backup=sqlite3_backup_init(destination.db,"main",db,"main") else {throw destination.err()}
+        let step=sqlite3_backup_step(backup,-1)
+        let finish=sqlite3_backup_finish(backup)
+        guard step==SQLITE_DONE,finish==SQLITE_OK else {throw destination.err()}
     }
     private func range(address:String,hours:Int,now:Int64,running:Bool,sessionStart:Int64?,sessionEnd:Int64?) throws -> (Int64,Int64) {
         let first=try firstTimestamp(address:address), last=try latestTimestamp(address:address)
@@ -122,6 +185,7 @@ final class FeedStore {
         let modes = modeKeys.map { "SUM(CASE WHEN mode='\($0)' THEN dur ELSE 0 END)/3600.0 AS mode_\($0)" }
         let calculated = [
           "COUNT(*) AS count","SUM(dur) AS seconds","SUM(starts) AS starts",
+          "SUM(compressorStart) AS compressorStarts","COUNT(compressorStart) AS compressorKnown",
           "SUM(CASE WHEN input>=0 AND dur>0 THEN input*dur/3600000.0 END) AS elecKwh",
           "SUM(CASE WHEN total>=0 AND dur>0 THEN total*dur/3600000.0 END) AS totalKwh",
           "SUM(CASE WHEN mode IN ('hp','both') AND heat>=0 AND dur>0 THEN heat*dur/3600000.0 WHEN mode NOT IN ('hp','both','unknown','other','protect','cool') AND dur>0 THEN 0 END) AS heatKwh",
@@ -139,7 +203,7 @@ final class FeedStore {
         ]
         // A zero-duration sample starts a new continuous sequence after each interruption.
         // Splitting even inside an aggregation bucket prevents bridging a pause.
-        let fields = numericFields.map { "\"\($0)\"" }.joined(separator:",")
+        let fields = storedFields.map { "\"\($0)\"" }.joined(separator:",")
         let sql = "WITH clipped AS (SELECT ts, mode, starts, MIN(dur,MAX(0,(ts-\(from))/1000.0)) AS dur, \(fields) FROM samples WHERE address=? AND ts>=? AND ts<=?), segmented AS (SELECT *, MAX(CASE WHEN dur<=0 THEN ts ELSE \(seed) END) OVER (ORDER BY ts ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS seg FROM clipped) SELECT (ts/\(bucket))*\(bucket) AS t, seg AS segment, MIN(ts) AS firstTs, MAX(ts) AS lastTs, MIN(ts-dur*1000.0) AS coverageStart, " + (avgFields+calculated+modes).joined(separator:",") + " FROM segmented GROUP BY t, segment ORDER BY firstTs"
         let stmt = try statement(sql)
         defer { sqlite3_finalize(stmt) }
@@ -158,7 +222,7 @@ final class FeedStore {
         if hours<=0{cacheAddress=address;cacheFrom=from;cacheBucket=bucket;cacheRows=result}
         var output: [String:Any] = ["rows":result,"hours":resolved,"bucket":bucket,"from":from,"to":to]
         if address == "csv-import" {
-            let names = ["ts","mode"] + numericFields
+            let names = ["ts","mode"] + storedFields
             let latest = try statement("SELECT "+names.map{"\"\($0)\""}.joined(separator:",")+" FROM samples WHERE address=? AND ts>=? AND ts<=? ORDER BY ts DESC LIMIT 1")
             defer { sqlite3_finalize(latest) }
             text(latest,1,address); sqlite3_bind_int64(latest,2,from); sqlite3_bind_int64(latest,3,to)
@@ -171,7 +235,7 @@ final class FeedStore {
         return output
     }
     func export(address: String,hours: Int,now: Int64,sessionStart:Int64?,sessionEnd:Int64?,to dest: URL) throws {
-        let names=["ts","dur","mode","starts"]+numericFields
+        let names=["ts","dur","mode","starts"]+storedFields
         let (from,to)=try range(address:address,hours:hours,now:now,running:false,sessionStart:sessionStart,sessionEnd:sessionEnd)
         let sql="SELECT "+names.map{$0 == "dur" ? "MIN(dur,MAX(0,(ts-\(from))/1000.0))" : "\"\($0)\""}.joined(separator:",")+" FROM samples WHERE address=? AND ts>=? AND ts<=? ORDER BY ts"
         let stmt=try statement(sql);defer{sqlite3_finalize(stmt)}
@@ -180,7 +244,7 @@ final class FeedStore {
         guard FileManager.default.createFile(atPath:temp.path,contents:nil) else { throw StoreError.sql("CSV-bestand maken mislukt.") }
         defer { try? FileManager.default.removeItem(at:temp) }
         let f=try FileHandle(forWritingTo:temp);defer{try? f.close()}
-        try f.write(contentsOf:Data(("\u{FEFF}Tijd ISO;Duur seconden;Bedrijfsmodus;Verwarmingsstart;"+numericFields.joined(separator:";")+"\r\n").utf8))
+        try f.write(contentsOf:Data(("\u{FEFF}"+currentCSVHeader.joined(separator:";")+"\r\n").utf8))
         let iso=ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         func field(_ v:Any)->String {
             if v is NSNull{return ""}
@@ -191,7 +255,12 @@ final class FeedStore {
         while rc==SQLITE_ROW {
             let time=Date(timeIntervalSince1970:sqlite3_column_double(stmt,0)/1000)
             var row=[iso.string(from:time)]
-            for i in 1..<sqlite3_column_count(stmt){row.append(field(val(stmt,i)))}
+            for i in 1..<sqlite3_column_count(stmt){
+                // Preserve the full integer source timestamp, without rounding or a decimal comma.
+                if names[Int(i)] == "cicTimestampMs",sqlite3_column_type(stmt,i) != SQLITE_NULL {
+                    row.append(String(sqlite3_column_int64(stmt,i)))
+                } else {row.append(field(val(stmt,i)))}
+            }
             batch+=row.joined(separator:";")+"\r\n";n+=1
             if n%500==0{try f.write(contentsOf:Data(batch.utf8));batch=""}
             rc=sqlite3_step(stmt)
@@ -211,10 +280,11 @@ final class FeedStore {
         var contents = try String(contentsOf: source, encoding: .utf8)
         if contents.hasPrefix("\u{FEFF}") { contents.removeFirst() }
         let lines = contents.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
-        let expected = ["Tijd ISO","Duur seconden","Bedrijfsmodus","Verwarmingsstart"] + numericFields
-        guard let header = lines.first, header.components(separatedBy: ";") == expected else {
-            throw StoreError.sql("Geen ondersteund Quatt-CSV-bestand. Gebruik een ongewijzigde CSV-export van de monitor (4.2 t/m 4.4.2).")
+        let expected = lines.first?.components(separatedBy: ";") ?? []
+        guard expected == legacyCSVHeader || expected == currentCSVHeader else {
+            throw StoreError.sql("Geen ondersteund Quatt-CSV-bestand. Gebruik een ongewijzigde CSV-export van de monitor (4.2 t/m 4.5.0).")
         }
+        let importedFields = expected == legacyCSVHeader ? numericFields : storedFields
         let iso = ISO8601DateFormatter()
         let precise = ISO8601DateFormatter(); precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var count = 0, previous: Int64? = nil
@@ -234,15 +304,23 @@ final class FeedStore {
                 let ts = Int64((date.timeIntervalSince1970 * 1000).rounded())
                 if let before = previous, ts <= before { throw StoreError.sql("Tijdstempels moeten uniek en oplopend zijn (regel \(index+2)).") }
                 var row: [String:Any] = ["t":ts,"mode":fields[2]]
-                for (i,key) in numericFields.enumerated() {
+                for (i,key) in importedFields.enumerated() {
                     let raw = fields[i+4]
                     if raw.isEmpty { continue }
-                    guard let n = Double(raw.replacingOccurrences(of: ",", with: ".")), n.isFinite, abs(n) <= 1e12 else { throw invalid }
+                    guard let n = Double(raw.replacingOccurrences(of: ",", with: ".")), n.isFinite else { throw invalid }
+                    if key == "cicTimestampMs" {
+                        guard validCiCTimestamp(n) else {throw invalid}
+                    } else if key == "compressorStart" {
+                        guard n == 0 || n == 1 else {throw invalid}
+                    } else {
+                        guard abs(n) <= 1e12 else {throw invalid}
+                    }
                     row[key] = n
                 }
                 // Durations from the original CSV encode continuity, also for long intervals.
                 // Old exports rounded timestamps to seconds; allow a small rounding difference.
                 let gap = previous.map { duration > 0 && abs(Double(ts - $0)/1000 - duration) > 1.1 } ?? false
+                if gap {row.removeValue(forKey:"compressorStart")}
                 try append(address:address, sample:row, duration:gap ? 0 : duration, starts:gap ? 0 : Int(starts))
                 previous = ts; count += 1
             }
@@ -256,3 +334,4 @@ final class FeedStore {
         cacheRows=[];cacheAddress=nil;cacheFrom=nil;cacheBucket=nil
     }
 }
+

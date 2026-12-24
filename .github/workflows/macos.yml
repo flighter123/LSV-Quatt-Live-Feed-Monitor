@@ -3,22 +3,44 @@ on:
   workflow_dispatch:
   push:
     branches: [docs/macos-distributie, main, fix/meetinterval]
-    paths: ['Tests/Interval/**', 'Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
+    paths: ['Tests/**', 'Sources/**', 'Resources/**', 'build.sh', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: xcrun swiftc -swift-version 5 Sources/Collector.swift Tests/Interval/main.swift -o interval-test
       - run: python3 Tests/Interval/run.py
+      - run: xcrun swiftc -swift-version 5 Sources/Collector.swift Sources/FeedStore.swift Tests/Registration/main.swift -framework AppKit -lsqlite3 -o registration-test && ./registration-test
+      - run: xcrun swiftc -swift-version 5 Sources/Collector.swift Sources/FeedStore.swift Sources/Continuation.swift Tests/Continuation/main.swift -framework AppKit -lsqlite3 -o continuation-test && ./continuation-test
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Quatt-Universal
           path: build/universal/
           if-no-files-found: error
+  release-4-5-0:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: v4.5.0'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Quatt-Universal
+          path: release
+      - run: cd release && sha256sum -c SHA256SUMS
+      - name: Publish v4.5.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v4.5.0 release/Quatt-Monitor-4.5.0-Universal.zip release/SHA256SUMS --target "$GITHUB_SHA" --title "Quatt Live Feed Monitor 4.5" --notes-file RELEASE_NOTES_4.5.0.md

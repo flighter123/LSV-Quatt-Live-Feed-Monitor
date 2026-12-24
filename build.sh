@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+case "${1:---universal}" in
+  --universal) mode=universal; package=Universal; architectures=(arm64 x86_64) ;;
+  --arm64) mode=arm64; package=AppleSilicon; architectures=(arm64) ;;
+  --help|-h) echo "Gebruik: bash build.sh [--arm64 | --universal]"; exit 0 ;;
+  *) echo "Onbekende optie. Gebruik --arm64 of --universal." >&2; exit 2 ;;
+esac
+[[ $# -le 1 ]] || { echo "Geef maximaal één bouwoptie mee." >&2; exit 2; }
 [[ $(uname -s) == Darwin ]] || { echo "Gebruik macOS met Xcode Command Line Tools." >&2; exit 1; }
 mkdir -p build
 work=$(mktemp -d build/.local.XXXXXXXX)
@@ -31,21 +38,26 @@ compile() {
 }
 
 compile arm64
-if ! compile x86_64 2>"$work/intel.log"; then
-  if grep -Eiq 'libswiftCompatibility.*missing arch.*x86_64' "$work/intel.log"; then
-    echo "De Swift-bibliotheken missen Intel-ondersteuning. Gebruik GitHub Actions voor de Universal-app (zie BUILD.md)." >&2
-  else
-    cat "$work/intel.log" >&2
-  fi
-  exit 1
-fi
-cat "$work/intel.log" >&2
 exe="$app/Contents/MacOS/QuattFeed"
-xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$exe"
+if [[ $mode == universal ]]; then
+  if ! compile x86_64 2>"$work/intel.log"; then
+    if grep -Eiq 'libswiftCompatibility.*missing arch.*x86_64' "$work/intel.log"; then
+      echo "De Swift-bibliotheken missen Intel-ondersteuning. Gebruik lokaal bash build.sh --arm64 of GitHub Actions voor een Universal-app (zie BUILD.md)." >&2
+    else
+      cat "$work/intel.log" >&2
+    fi
+    exit 1
+  fi
+  cat "$work/intel.log" >&2
+  xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$exe"
+else
+  cp "$work/arm64" "$exe"
+fi
+chmod +x "$exe"
 codesign --force --sign - "$app"
 codesign --verify --strict --all-architectures "$app"
-xcrun lipo "$exe" -verify_arch arm64 x86_64
-zip="Quatt-Monitor-$version-Universal.zip"
+xcrun lipo "$exe" -verify_arch "${architectures[@]}"
+zip="Quatt-Monitor-$version-$package.zip"
 ditto -c -k --keepParent "$app" "$work/$zip"
 (
   cd "$work"
@@ -54,11 +66,12 @@ ditto -c -k --keepParent "$app" "$work/$zip"
   restored="verify/Quatt Hybride Live Feed Monitor.app"
   codesign --verify --strict --all-architectures "$restored"
   cmp ../../Resources/AppIcon.png "$restored/Contents/Resources/AppIcon.png"
-  xcrun lipo "$restored/Contents/MacOS/QuattFeed" -verify_arch arm64 x86_64
+  xcrun lipo "$restored/Contents/MacOS/QuattFeed" -verify_arch "${architectures[@]}"
   shasum -a 256 "$zip" > SHA256SUMS
   shasum -a 256 -c SHA256SUMS
 )
-mkdir -p build/universal
-mv "$work/$zip" "$work/SHA256SUMS" build/universal/
-cat build/universal/SHA256SUMS
-echo "Gereed in build/universal/"
+mkdir -p "build/$mode"
+mv "$work/$zip" "$work/SHA256SUMS" "build/$mode/"
+cat "build/$mode/SHA256SUMS"
+echo "Gereed in build/$mode/"
+

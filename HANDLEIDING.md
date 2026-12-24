@@ -30,8 +30,8 @@ De applicatie werkt volledig lokaal, zonder account, abonnement of cloudverbindi
 * Een Mac die toegang heeft tot hetzelfde lokale netwerk als de Quatt CiC.
 * Het lokale IP-adres van de Quatt CiC.
 ## 4. Installatie
-1. Download [Quatt Monitor Universal](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.2/Quatt-Monitor-4.4.2-Universal.zip) en [SHA256SUMS](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.4.2/SHA256SUMS). Controleer de SHA-256 zoals beschreven op de startpagina.
-2. Pak `Quatt-Monitor-4.4.2-Universal.zip` uit.
+1. Download [Quatt Monitor Universal](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.5.0/Quatt-Monitor-4.5.0-Universal.zip) en [SHA256SUMS](https://github.com/flighter123/LSV-Quatt-Live-Feed-Monitor/releases/download/v4.5.0/SHA256SUMS). Controleer de SHA-256 zoals beschreven op de startpagina.
+2. Pak `Quatt-Monitor-4.5.0-Universal.zip` uit.
 3. Sleep de applicatie naar de map **Programma’s** op je Mac.
 4. Open de applicatie.
 5. Als macOS het openen blokkeert, ga dan naar **Systeeminstellingen → Privacy en beveiliging → Open toch**, mits je de herkomst van de download vertrouwt.
@@ -82,6 +82,22 @@ De gebruiker bepaalt zelf wanneer metingen worden gestart, gestopt, geëxporteer
 Met de CSV-exportfunctie kun je na het stoppen van de meting de verzamelde meetgegevens van de geselecteerde periode exporteren naar een CSV-bestand.
 Deze gegevens kun je verder analyseren in bijvoorbeeld Excel of een AI, delen met anderen of later opnieuw importeren in de applicatie.
 
+### Nieuwe registratie vanaf versie 4.5.0
+
+De eerste 39 CSV-kolommen behouden hun naam, volgorde en eenheid. De export bevat voortaan 41 kolommen.
+
+| Kolom | Betekenis |
+|---|---|
+| `comfort` | 1 als de kamertemperatuur maximaal 0,3 °C afwijkt van het setpoint, 0 buiten deze marge. De grens is gecorrigeerd voor binaire afrondingsfouten. |
+| `Verwarmingsstart` | Ongewijzigd: overgang van stand-by of alleen ketel naar warmtepompbedrijf tijdens een aaneengesloten meting. |
+| `Tijd ISO` | Ongewijzigd: ontvangsttijd volgens de Mac, in UTC met milliseconden. |
+| `compressorStart` | Indicatie: 1 bij een aaneengesloten overgang van `hpMode` 0 naar 2; 0 bij andere opeenvolgende combinaties van deze twee bekende modi; leeg na onderbreking, bij onbekende/andere modi of oude meetpunten. |
+| `cicTimestampMs` | Oorspronkelijke CiC-tijdstempel `time.ts` in gehele Unix-milliseconden; leeg als de bronwaarde ontbreekt of ongeldig is. |
+
+De indicatieve compressorstarts worden apart getoond bij Comfort & afgifte. Ze zijn geen rechtstreeks gemeten compressorstarts en kunnen bij lange meetintervallen worden gemist. Het verschil tussen CiC-tijd en ontvangsttijd is een indicatie van de ouderdom van een bericht; het kan ook klokafwijkingen bevatten en is geen zuivere netwerkvertraging.
+
+De database wordt automatisch uitgebreid zonder historische meetgegevens te wijzigen. Oude rijen krijgen lege waarden in de nieuwe kolommen en behouden de oorspronkelijk berekende comfortwaarde. De nieuwe comfortberekening geldt voor nieuwe metingen. De 41-koloms export kan worden geïmporteerd in 4.5.0, maar oudere appversies met een vaste 39-koloms header accepteren deze niet.
+
 ### Tip!
 Door meerdere metingen van 24 uur op te slaan kun je deze achteraf met elkaar vergelijken (via deze app of een AI). Voor bijvoorbeeld:
 * Voor- en nametingen: het effect van gewijzigde instellingen, zoals de stooklijn, thermostaat of pompsnelheid.
@@ -106,15 +122,24 @@ Naast het exporteren van meetgegevens biedt de applicatie de mogelijkheid om eer
 1. Stop een eventueel actieve meting.
 2. Klik op **CSV import**.
 3. Selecteer een eerder geëxporteerd CSV-bestand van deze app.
-4. De applicatie toont automatisch de historische meetgegevens, grafieken, tijdlijnen en rendementsanalyses.
+4. De applicatie toont het aantal meetpunten, de eerste en laatste registratie, de meetperiode en de verstreken tijd sinds de laatste registratie.
+5. Kies **Alleen analyseren**, **Meetsessie voortzetten** of **Annuleer**.
 
 Na het importeren kun je verschillende meetperioden selecteren en de prestaties van de warmtepomp achteraf analyseren.
 
-### Let op
-Tijdens het bekijken van geïmporteerde meetgegevens vindt geen live-monitoring plaats.
-Wanneer je opnieuw op **Start meten** klikt, vraagt de applicatie eerst toestemming om de geïmporteerde gegevens uit de tijdelijke database te wissen. Hiermee wordt voorkomen dat historische CSV-gegevens worden vermengd met nieuwe live-metingen.
-Het oorspronkelijke CSV-bestand en de eerder lokaal opgeslagen live-metingen blijven behouden.
-Geïmporteerde gegevens zijn tijdelijk beschikbaar en worden niet permanent opgeslagen. Na het afsluiten van de applicatie moet het CSV-bestand opnieuw worden geïmporteerd.
+### Alleen analyseren
+De CSV wordt tijdelijk ingelezen. Er vindt geen live-monitoring plaats. Bij **Start meten** kan de weergave na bevestiging worden gesloten om met de normale live-database verder te gaan. Het bronbestand en eerdere live-metingen blijven behouden.
+
+### Meetsessie voortzetten
+De app adviseert voortzetten bij minder dan 15 minuten sinds de laatste meting, staat het toe tussen 15 en 60 minuten, waarschuwt tussen 1 en 24 uur en adviseert alleen analyseren na 24 uur. In alle gevallen kun je zelf kiezen. De grenzen zijn voorlopig vast ingesteld.
+
+De app kopieert het gevalideerde bestand naar een afzonderlijke permanente lokale SQLite-database. Klik op **Meting voortzetten** om nieuwe meetpunten toe te voegen. Controleer het CiC-adres en bevestig dat het dezelfde installatie is; het CSV-bestand bevat geen verifieerbare installatie-ID. Bij een ander adres wordt opnieuw om bevestiging gevraagd.
+
+Het eerste nieuwe meetpunt krijgt een duur van nul seconden, ongeacht de lengte van de onderbreking. De app rekent geen energieverbruik, verwarmingsstarts of compressorstarts over ontbrekende gegevens. Meetgaten blijven zichtbaar in de grafieken.
+
+Bovenaan staan de oorspronkelijke startdatum, geïmporteerde en nieuwe meetpunten, gemeten duur en aantal/duur van de geregistreerde onderbrekingen. Bij **Hervatte sessies** open je een eerder bewaarde sessie. De laatst geselecteerde sessie wordt bij het opnieuw openen van de app teruggeladen, maar de meting start niet automatisch. Kies bij Instellingen **Hervatte sessie sluiten** om terug te keren naar de normale live-historie. De aparte database blijft bewaard; de normale knop **Alle data wissen** raakt deze niet.
+
+Stop de meting en selecteer **Volledige hervatte sessie** om alle geïmporteerde en nieuwe gegevens in één nieuw CSV-bestand te exporteren. De oorspronkelijke CSV wordt niet automatisch gewijzigd. Het bestandsformaat blijft 41 kolommen; oude CSV-bestanden met 39 kolommen worden ook ondersteund.
 
 ### Toepassingen
 - Eerdere meetsessies opnieuw analyseren.
@@ -123,9 +148,20 @@ Geïmporteerde gegevens zijn tijdelijk beschikbaar en worden niet permanent opge
 - Meetgegevens met andere gebruikers, energiecoaches of installateurs delen en analyseren.
 - Historische gegevens bekijken zonder verbinding met de Quatt CiC.
 
-De applicatie ondersteunt ongewijzigde CSV-exports vanaf versie 4.2.
+Versie 4.5.0 ondersteunt ongewijzigde CSV-exports vanaf versie 4.2, zowel met 39 als 41 kolommen. Bij import van een oud bestand worden de nieuwe velden niet gereconstrueerd.
 
-## 10. Beperkingen en disclaimer
+## 10. Meetgegevens analyseren met AI
+
+Gebruik de [voorbeeldanalyseprompt](ANALYSEPROMPT.md) om een geëxporteerd CSV-bestand systematisch te laten onderzoeken op rendement, regelgedrag, comfort, trends en mogelijke afwijkingen.
+
+1. Exporteer de gewenste meetperiode of de volledige hervatte sessie.
+2. Voeg bij je AI-assistent de CSV, de analyseprompt en zo mogelijk de beschrijving van de CiC-JSON toe.
+3. Pas de uitgangspunten aan je eigen installatie aan. Het voorbeeld gaat uit van een hybride Quatt die uitsluitend ruimte verwarmt; tapwaterproductie via de cv-ketel hoort niet bij het warmtepomprendement.
+4. Vraag om de analyse uit te voeren en controleer de bevindingen en bronnen. Geef geen privégegevens of onnodige installatie-identificatie mee.
+
+De prompt bevat de mapping van alle 41 CSV-kolommen, inclusief interpretatieregels voor oudere bestanden met 39 kolommen, meetgaten en indicatieve compressorstarts. De app voert zelf geen AI-analyse uit en verzendt geen meetgegevens naar een AI-dienst.
+
+## 11. Beperkingen en disclaimer
 * De applicatie is uitsluitend bedoeld voor monitoring en analyse.
 * De applicatie wijzigt geen instellingen van de Quatt-warmtepomp.
 * De beschikbare gegevens zijn afhankelijk van de lokale CiC-datafeed.
@@ -142,3 +178,4 @@ De applicatie ondersteunt ongewijzigde CSV-exports vanaf versie 4.2.
 
 **Quatt Hybride Live Feed Monitor**
 Bedacht en ontwikkeld door LSV Consultancy – 2026.
+
