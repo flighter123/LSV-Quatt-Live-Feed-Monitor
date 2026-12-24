@@ -25,7 +25,8 @@ jobs:
           path: build/universal/
           if-no-files-found: error
   release-4-5-0:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: v4.5.0'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: v4.5.0'
     needs: build
     runs-on: ubuntu-latest
     permissions:
